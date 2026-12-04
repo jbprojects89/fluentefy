@@ -12,6 +12,9 @@ import {
   thetaToLevel,
 } from "@/lib/placement/engine";
 import { saveResult } from "@/lib/placement/storage";
+import { useRouter } from "next/navigation";
+import { startAtLevel } from "@/lib/learn/store";
+import type { Cefr } from "@/lib/curriculum";
 import {
   LEVELS,
   SKILL_LABEL,
@@ -150,7 +153,7 @@ export default function PlacementTest() {
     return (
       <Card>
         <h1 className="text-2xl font-bold">Avaliação de nível</h1>
-        <p className="mt-2 text-slate-600">
+        <p className="mt-2 text-muted">
           Cerca de 15 minutos. As perguntas se adaptam às suas respostas: ficam mais difíceis quando você acerta
           e mais fáceis quando erra. No final você escreve ou fala um pequeno texto, corrigido por um professor de IA.
         </p>
@@ -170,11 +173,11 @@ export default function PlacementTest() {
           {SELF_LEVELS.map((s) => (
             <Choice key={s.id} active={start === s.start} onClick={() => setStart(s.start)}>
               <span className="font-medium">{s.label}</span>
-              <span className="text-sm text-slate-500">{s.hint}</span>
+              <span className="text-sm text-muted">{s.hint}</span>
             </Choice>
           ))}
         </div>
-        <p className="mt-2 text-xs text-slate-500">Isso só define o ponto de partida. O teste corrige se você errar o palpite.</p>
+        <p className="mt-2 text-xs text-muted">Isso só define o ponto de partida. O teste corrige se você errar o palpite.</p>
 
         <button onClick={begin} className="btn-primary mt-6 w-full">Começar</button>
       </Card>
@@ -185,30 +188,30 @@ export default function PlacementTest() {
     const progress = Math.min(100, Math.round((responses.length / MAX_ITEMS) * 100));
     return (
       <Card>
-        <div className="flex items-center justify-between text-sm text-slate-500">
+        <div className="flex items-center justify-between text-sm text-muted">
           <span>{SKILL_LABEL[item.skill]}</span>
           <span>Pergunta {responses.length + 1}</span>
         </div>
-        <div className="mt-2 h-2 rounded-full bg-slate-100">
-          <div className="h-2 rounded-full bg-indigo-500 transition-all" style={{ width: `${progress}%` }} />
+        <div className="mt-2 h-2 rounded-full bg-line">
+          <div className="h-2 rounded-full bg-accent/100 transition-all" style={{ width: `${progress}%` }} />
         </div>
 
         {item.passage && (
-          <p lang={lang} className="mt-5 rounded-xl bg-slate-50 p-4 leading-relaxed text-slate-800">{item.passage}</p>
+          <p lang={lang} className="mt-5 rounded-xl bg-bg p-4 leading-relaxed text-muted">{item.passage}</p>
         )}
         {item.audio && (
-          <div className="mt-5 flex items-center gap-3 rounded-xl bg-indigo-50 p-4">
+          <div className="mt-5 flex items-center gap-3 rounded-xl bg-accent/10 p-4">
             <button
               onClick={() => {
                 speak(item.audio!, lang, item.level);
                 setPlays((p) => p + 1);
               }}
               disabled={plays >= 2}
-              className="rounded-full bg-indigo-600 px-4 py-2 text-white disabled:opacity-40"
+              className="rounded-full bg-accent px-4 py-2 text-accent-ink disabled:opacity-40"
             >
               {plays === 0 ? "▶ Ouvir" : "↻ Ouvir de novo"}
             </button>
-            <span className="text-sm text-indigo-900">
+            <span className="text-sm text-accent">
               {plays >= 2 ? "Você já ouviu 2 vezes." : "Você pode ouvir até 2 vezes."}
             </span>
           </div>
@@ -222,7 +225,7 @@ export default function PlacementTest() {
             </button>
           ))}
         </div>
-        <button onClick={() => answer(null)} className="mt-4 w-full text-sm text-slate-500 underline">
+        <button onClick={() => answer(null)} className="mt-4 w-full text-sm text-muted underline">
           Não sei (melhor que chutar)
         </button>
       </Card>
@@ -330,9 +333,9 @@ function Production(props: {
 
   return (
     <Card>
-      <p className="text-sm text-slate-500">Última etapa · Produção</p>
+      <p className="text-sm text-muted">Última etapa · Produção</p>
       <h1 className="mt-1 text-xl font-bold">Agora é a sua vez de {canSpeak ? "escrever ou falar" : "escrever"}</h1>
-      <p lang={lang} className="mt-4 rounded-xl bg-slate-50 p-4 text-slate-800">{task}</p>
+      <p lang={lang} className="mt-4 rounded-xl bg-bg p-4 text-muted">{task}</p>
       <textarea
         lang={lang}
         value={text}
@@ -340,26 +343,26 @@ function Production(props: {
         rows={7}
         disabled={grading}
         placeholder={lang === "en" ? "Write here…" : "Escribe aquí…"}
-        className="mt-4 w-full rounded-xl border border-slate-200 p-3 focus:border-indigo-400 focus:outline-none"
+        className="mt-4 w-full rounded-xl border border-line p-3 focus:border-accent focus:outline-none"
       />
-      <div className="mt-1 flex justify-between text-xs text-slate-500">
+      <div className="mt-1 flex justify-between text-xs text-muted">
         <span>{words} palavras</span>
         {mode === "spoken" && <span>Transcrição da sua fala</span>}
       </div>
       {canSpeak && (
-        <button onClick={toggleMic} disabled={grading} className="mt-3 w-full rounded-xl border border-indigo-200 py-3 text-indigo-700">
+        <button onClick={toggleMic} disabled={grading} className="mt-3 w-full rounded-xl border border-accent py-3 text-accent">
           {listening ? "■ Parar gravação" : "🎤 Responder falando"}
         </button>
       )}
       {error && (
-        <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+        <p className="mt-3 rounded-lg bg-bg p-3 text-sm text-bad">
           {error} Você pode tentar de novo ou ver o resultado sem esta etapa.
         </p>
       )}
       <button onClick={submit} disabled={grading || words < 5} className="btn-primary mt-4 w-full">
         {grading ? "O professor está corrigindo…" : "Enviar para correção"}
       </button>
-      <button onClick={() => props.onDone()} disabled={grading} className="mt-3 w-full text-sm text-slate-500 underline">
+      <button onClick={() => props.onDone()} disabled={grading} className="mt-3 w-full text-sm text-muted underline">
         Pular esta etapa
       </button>
     </Card>
@@ -376,6 +379,7 @@ function Result(props: {
   onRetry: () => void;
 }) {
   const { result, responses, bank } = props;
+  const router = useRouter();
   const byId = new Map(bank.map((i) => [i.id, i]));
   const mistakes = responses.filter((r) => !r.correct).map((r) => byId.get(r.itemId)!).filter(Boolean);
   const skills = Object.entries(result.bySkill) as [Skill | "writing", NonNullable<PlacementResult["bySkill"][Skill]>][];
@@ -386,14 +390,14 @@ function Result(props: {
   return (
     <div className="grid gap-4">
       <Card>
-        <p className="text-sm text-slate-500">Seu nível em {LANG_LABEL[result.lang]}</p>
+        <p className="text-sm text-muted">Seu nível em {LANG_LABEL[result.lang]}</p>
         <div className="mt-2 flex items-end gap-3">
-          <span className="text-6xl font-black text-indigo-600">{result.level}</span>
-          <span className="pb-2 text-sm text-slate-500">escala europeia CEFR</span>
+          <span className="text-6xl font-black text-accent">{result.level}</span>
+          <span className="pb-2 text-sm text-muted">escala europeia CEFR</span>
         </div>
-        <p className="mt-3 text-slate-700">{LEVEL_DESC[result.level]}</p>
+        <p className="mt-3 text-muted">{LEVEL_DESC[result.level]}</p>
         <LevelScale theta={result.theta} />
-        <p className="mt-3 text-xs text-slate-500">
+        <p className="mt-3 text-xs text-muted">
           {result.answered} perguntas. {props.savedTo === "cloud" ? "Resultado salvo na sua conta." : props.savedTo === "local" ? "Resultado salvo neste aparelho." : "Salvando…"}
         </p>
       </Card>
@@ -407,17 +411,17 @@ function Result(props: {
                 <span>{k === "writing" ? (result.writing ? "Produção (escrita/fala)" : "") : SKILL_LABEL[k]}</span>
                 <span className="font-semibold">
                   {s.level}
-                  {k !== "writing" && <span className="ml-2 font-normal text-slate-500">{s.correct}/{s.total}</span>}
+                  {k !== "writing" && <span className="ml-2 font-normal text-muted">{s.correct}/{s.total}</span>}
                 </span>
               </div>
-              <div className="mt-1 h-2 rounded-full bg-slate-100">
-                <div className="h-2 rounded-full bg-emerald-500" style={{ width: `${Math.max(6, (s.theta / 6) * 100)}%` }} />
+              <div className="mt-1 h-2 rounded-full bg-line">
+                <div className="h-2 rounded-full bg-good" style={{ width: `${Math.max(6, (s.theta / 6) * 100)}%` }} />
               </div>
             </div>
           ))}
         </div>
         {weakest && (
-          <p className="mt-4 rounded-lg bg-indigo-50 p-3 text-sm text-indigo-900">
+          <p className="mt-4 rounded-lg bg-accent/10 p-3 text-sm text-accent">
             Ponto para focar primeiro: <b>{SKILL_LABEL[weakest[0] as Skill]}</b>. Vamos montar seu plano começando por aí.
           </p>
         )}
@@ -426,14 +430,14 @@ function Result(props: {
       {result.writing && (
         <Card>
           <h2 className="font-semibold">Correção do professor</h2>
-          <p className="mt-2 text-slate-700">{result.writing.summary}</p>
+          <p className="mt-2 text-muted">{result.writing.summary}</p>
           {result.writing.corrections.length > 0 && (
             <ul className="mt-4 grid gap-3">
               {result.writing.corrections.map((c, i) => (
-                <li key={i} className="rounded-xl border border-slate-100 p-3">
-                  <p className="text-sm"><s className="text-rose-600">{c.original}</s></p>
-                  <p className="text-sm font-medium text-emerald-700">{c.corrected}</p>
-                  <p className="mt-1 text-sm text-slate-600">{c.explanation}</p>
+                <li key={i} className="rounded-xl border border-line p-3">
+                  <p className="text-sm"><s className="text-bad">{c.original}</s></p>
+                  <p className="text-sm font-medium text-good">{c.corrected}</p>
+                  <p className="mt-1 text-sm text-muted">{c.explanation}</p>
                 </li>
               ))}
             </ul>
@@ -448,21 +452,32 @@ function Result(props: {
       {mistakes.length > 0 && (
         <Card>
           <h2 className="font-semibold">Revise seus erros</h2>
-          <p className="mt-1 text-sm text-slate-500">Entender o porquê do erro é o que faz você não repetir.</p>
+          <p className="mt-1 text-sm text-muted">Entender o porquê do erro é o que faz você não repetir.</p>
           <ul className="mt-3 grid gap-3">
             {mistakes.map((m) => (
-              <li key={m.id} className="rounded-xl border border-slate-100 p-3 text-sm">
-                <p className="text-slate-500">{SKILL_LABEL[m.skill]} · {m.level}</p>
+              <li key={m.id} className="rounded-xl border border-line p-3 text-sm">
+                <p className="text-muted">{SKILL_LABEL[m.skill]} · {m.level}</p>
                 <p lang={m.lang} className="mt-1 font-medium">{m.prompt}</p>
-                <p lang={m.lang} className="mt-1 text-emerald-700">✓ {m.options[m.answer]}</p>
-                <p className="mt-1 text-slate-600">{m.why}</p>
+                <p lang={m.lang} className="mt-1 text-good">✓ {m.options[m.answer]}</p>
+                <p className="mt-1 text-muted">{m.why}</p>
               </li>
             ))}
           </ul>
         </Card>
       )}
 
-      <button onClick={props.onRetry} className="rounded-xl border border-slate-200 bg-white py-3">
+      {result.lang === "en" && (
+        <button
+          onClick={() => {
+            startAtLevel(result.theta < 0.5 ? "PRE_A1" : (result.level as Cefr));
+            router.push("/estudar");
+          }}
+          className="btn-primary"
+        >
+          Começar minha trilha no {result.theta < 0.5 ? "Pré-A1" : result.level}
+        </button>
+      )}
+      <button onClick={props.onRetry} className="btn-ghost py-3">
         Fazer de novo ou testar outro idioma
       </button>
     </div>
@@ -474,10 +489,10 @@ function LevelScale({ theta }: { theta: number }) {
     <div className="mt-5">
       <div className="relative grid grid-cols-6 gap-1">
         {LEVELS.map((l, i) => (
-          <div key={l} className={`h-2 rounded-full ${i <= Math.floor(theta) ? "bg-indigo-500" : "bg-slate-200"}`} />
+          <div key={l} className={`h-2 rounded-full ${i <= Math.floor(theta) ? "bg-accent/100" : "bg-line"}`} />
         ))}
       </div>
-      <div className="mt-1 grid grid-cols-6 text-center text-xs text-slate-500">
+      <div className="mt-1 grid grid-cols-6 text-center text-xs text-muted">
         {LEVELS.map((l) => <span key={l}>{l}</span>)}
       </div>
     </div>
@@ -489,7 +504,7 @@ function List({ title, items }: { title: string; items: string[] }) {
   return (
     <div>
       <h3 className="text-sm font-semibold">{title}</h3>
-      <ul className="mt-1 list-disc pl-5 text-sm text-slate-700">
+      <ul className="mt-1 list-disc pl-5 text-sm text-muted">
         {items.map((s, i) => <li key={i}>{s}</li>)}
       </ul>
     </div>
@@ -497,7 +512,7 @@ function List({ title, items }: { title: string; items: string[] }) {
 }
 
 function Card({ children }: { children: React.ReactNode }) {
-  return <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-100 sm:p-7">{children}</section>;
+  return <section className="rounded-2xl bg-surface p-5 border border-line sm:p-7">{children}</section>;
 }
 
 function Choice(props: { active: boolean; onClick: () => void; children: React.ReactNode }) {
@@ -505,7 +520,7 @@ function Choice(props: { active: boolean; onClick: () => void; children: React.R
     <button
       onClick={props.onClick}
       className={`flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition ${
-        props.active ? "border-indigo-500 bg-indigo-50 ring-2 ring-indigo-200" : "border-slate-200 bg-white"
+        props.active ? "border-accent bg-accent/10 ring-2 ring-accent/30" : "border-line bg-surface"
       }`}
     >
       {props.children}

@@ -1,0 +1,365 @@
+{
+  "name": "Fluente · WhatsApp Tutor",
+  "nodes": [
+    {
+      "id": "n1",
+      "name": "1. Webhook WhatsApp",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "whatsapp-tutor",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-tutor",
+        "responseMode": "onReceived",
+        "options": {}
+      }
+    },
+    {
+      "id": "n2",
+      "name": "2. Normalizar payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// 2. Normalizes WhatsApp Cloud API (Meta) and Evolution API payloads.\nconst out = [];\nfor (const item of $input.all()) {\n  const b = item.json.body ?? item.json;\n  let n = null;\n  // Meta WhatsApp Cloud API\n  const msg = b?.entry?.[0]?.changes?.[0]?.value?.messages?.[0];\n  if (msg) {\n    const contact = b.entry[0].changes[0].value.contacts?.[0];\n    n = {\n      phone_e164: msg.from ? '+' + String(msg.from).replace(/\\D/g, '') : '',\n      provider_message_id: msg.id,\n      media_kind: msg.type === 'audio' ? 'AUDIO' : msg.type === 'text' ? 'TEXT' : 'OTHER',\n      raw_text: msg.text?.body ?? '',\n      audio: msg.audio ? { media_id: msg.audio.id, mime_type: msg.audio.mime_type, url: null, seconds: null } : null,\n      from_me: false,\n      full_name: contact?.profile?.name ?? null,\n      provider: 'meta',\n    };\n  }\n  // Evolution API (Baileys)\n  if (!n && b?.data?.key) {\n    const d = b.data;\n    const jid = d.key.remoteJid ?? '';\n    const audio = d.message?.audioMessage;\n    n = {\n      phone_e164: jid.includes('@s.whatsapp.net') ? '+' + jid.split('@')[0].replace(/\\D/g, '') : '',\n      provider_message_id: d.key.id,\n      media_kind: audio ? 'AUDIO' : (d.message?.conversation || d.message?.extendedTextMessage) ? 'TEXT' : 'OTHER',\n      raw_text: d.message?.conversation ?? d.message?.extendedTextMessage?.text ?? '',\n      audio: audio ? { media_id: null, mime_type: audio.mimetype, url: d.message?.mediaUrl ?? audio.url ?? null, base64: d.message?.base64 ?? null, seconds: audio.seconds ?? null } : null,\n      from_me: Boolean(d.key.fromMe),\n      full_name: d.pushName ?? null,\n      provider: 'evolution',\n    };\n  }\n  out.push({ json: n ?? { phone_e164: '', from_me: true, ignored_reason: 'unsupported payload' } });\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "n3",
+      "name": "3. Ignorar from_me ou sem telefone",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.from_me }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "c2",
+              "leftValue": "={{ $json.phone_e164 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "c3",
+              "leftValue": "={{ $json.media_kind }}",
+              "rightValue": "OTHER",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n4",
+      "name": "4. Buscar aluno e progresso",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        660,
+        280
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "SUPABASE_PG",
+          "name": "Supabase Postgres (service role)"
+        }
+      },
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select p.phone as phone_e164,\n       u.id as user_id,\n       coalesce(u.current_cefr, 'PRE_A1')::text as current_cefr,\n       coalesce(u.streak_days, 0) as streak_days,\n       m.name as module_name, m.grammar_topics, m.themes,\n       pr.active_words, pr.writing_accuracy, pr.listening_accuracy, pr.phonetic_clarity,\n       pr.speaking_minutes, pr.ready_for_final_exam, pr.status\n  from (select $1::text as phone) p\n  left join public.users u on u.phone_e164 = p.phone\n  left join public.cefr_modules m on m.level = coalesce(u.current_cefr, 'PRE_A1')\n  left join public.user_cefr_progress pr on pr.user_id = u.id and pr.cefr = u.current_cefr;",
+        "options": {
+          "queryReplacement": "={{ $json.phone_e164 }}"
+        }
+      }
+    },
+    {
+      "id": "n5",
+      "name": "5. É áudio?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        880,
+        280
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "a1",
+              "leftValue": "={{ $('2. Normalizar payload').first().json.media_kind }}",
+              "rightValue": "AUDIO",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "true → nó 6 transcreve e mede a clareza fonética; false → nó 6 usa o texto direto."
+    },
+    {
+      "id": "n6",
+      "name": "6. Consolidar entrada + diretriz CEFR",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        280
+      ],
+      "parameters": {
+        "jsCode": "// 6. Consolidates learner input, transcribes audio and injects the CEFR guideline.\nconst GUIDELINES = {\n  \"PRE_A1\": \"Use very short sentences of 3 to 6 words and only basic vocabulary (to be, numbers, family, food, time). Welcome answers written in Portuguese: translate them into simple English and ask the learner to repeat the English version. Correct only ONE critical error per message, explained in simple Portuguese. accuracy_score: be generous with communication attempts; a Portuguese-only answer scores 20–40.\",\n  \"A1\": \"Use direct sentences in the present (Simple Present, Present Continuous, there is/are, can) and simple connectors (and, but, because). Give objective corrections in Portuguese; at most 2 errors per message.\",\n  \"A2\": \"Explore past and future (Simple Past, Past Continuous, going to, will), comparatives, superlatives and quantifiers (some, any, much, many). Point out past-tense errors (irregular verbs, did + base form) and suggest natural everyday expressions. Explanations in Portuguese.\",\n  \"B1\": \"Work on opinions, Present Perfect vs Simple Past, modals (must, have to, should), conditionals 0 and 1, basic passive voice and essential phrasal verbs. Correct literal translations from Portuguese (e.g. 'I have 30 years', 'make a question') and preposition errors. Explanations in Portuguese.\",\n  \"B2\": \"Discuss work and hypotheses with Past Perfect, conditionals 2 and 3, Reported Speech, Relative Clauses and formal connectors. Demand naturalness: even when grammar is correct, suggest better collocations and phrasal verbs in native_phrasing. Explanations in Portuguese.\",\n  \"C1\": \"Use executive and academic register with inversions, Mixed Conditionals, the subjunctive and register shifts. Write ALL explanations 100% in English, focused on semantic nuance and lexical precision.\",\n  \"C2\": \"Act as an educated native peer discussing style, rhetoric and nuance. Critique micro-deviations in collocation, rhythm and native naturalness, even in otherwise flawless messages. Explanations in English.\"\n};\nconst msg = $('2. Normalizar payload').first().json;\nconst ctx = $('4. Buscar aluno e progresso').first().json;\nconst level = ctx.current_cefr || 'PRE_A1';\n\nlet text = msg.raw_text || '';\nlet transcript = null, clarity = null, seconds = 0;\n\nif (msg.media_kind === 'AUDIO') {\n  // a) baixa o áudio (Meta precisa de 2 chamadas; Evolution já manda URL ou base64)\n  let audioBuffer;\n  if (msg.provider === 'meta') {\n    const meta = await this.helpers.httpRequest({\n      url: 'https://graph.facebook.com/v21.0/' + msg.audio.media_id,\n      headers: { Authorization: 'Bearer ' + $env.WHATSAPP_TOKEN }, json: true,\n    });\n    audioBuffer = await this.helpers.httpRequest({\n      url: meta.url, headers: { Authorization: 'Bearer ' + $env.WHATSAPP_TOKEN }, encoding: 'arraybuffer',\n    });\n  } else if (msg.audio.base64) {\n    audioBuffer = Buffer.from(msg.audio.base64, 'base64');\n  } else {\n    audioBuffer = await this.helpers.httpRequest({ url: msg.audio.url, encoding: 'arraybuffer' });\n  }\n  // b) transcreve (endpoint compatível com OpenAI /audio/transcriptions, verbose_json traz confiança por segmento)\n  const form = new FormData();\n  form.append('file', new Blob([audioBuffer], { type: msg.audio.mime_type || 'audio/ogg' }), 'audio.ogg');\n  form.append('model', $env.STT_MODEL || 'whisper-1');\n  form.append('language', 'en');\n  form.append('response_format', 'verbose_json');\n  const stt = await this.helpers.httpRequest({\n    method: 'POST', url: ($env.STT_BASE_URL || 'https://api.openai.com/v1') + '/audio/transcriptions',\n    headers: { Authorization: 'Bearer ' + $env.STT_API_KEY }, body: form, json: true,\n  });\n  transcript = (stt.text || '').trim();\n  text = transcript;\n  seconds = Number(stt.duration || msg.audio.seconds || 0);\n  // c) clareza fonética: média da probabilidade dos segmentos, penalizando trechos sem fala\n  const segs = stt.segments || [];\n  if (segs.length) {\n    const avg = segs.reduce((a, s) => a + Math.exp(s.avg_logprob ?? -1) * (1 - (s.no_speech_prob ?? 0)), 0) / segs.length;\n    clarity = Math.max(0, Math.min(100, Math.round(avg * 1000) / 10));\n  }\n}\n\nconst system = [\n  'You are Fluente, a warm and demanding English tutor for Brazilian learners.',\n  'The learner current CEFR level is ' + level + '. Level guideline: ' + GUIDELINES[level],\n  'Channel: WhatsApp micro-conversation. Keep reply_message under 280 characters. Use *asterisks* for bold in whatsapp_feedback_block; no markdown headers.',\n  'If the input is an audio transcript, ignore punctuation/capitalisation and evaluate grammar and word choice only.',\n  'reply_message must be in English at the learner level and must end with a question or a hook.',\n  'whatsapp_feedback_block must be an empty string when the message is great for the level.',\n  'new_vocab_items: up to 3 useful chunks, collocations or phrasal verbs from this exchange.',\n  'cefr_demonstrated: the level this single message demonstrates.',\n  'Respond ONLY with a JSON object matching this JSON Schema: ' + \"{\\\"$schema\\\":\\\"https://json-schema.org/draft/2020-12/schema\\\",\\\"type\\\":\\\"object\\\",\\\"properties\\\":{\\\"reply_message\\\":{\\\"type\\\":\\\"string\\\",\\\"description\\\":\\\"English reply at the learner's CEFR level, ending with a question or hook to keep the conversation going\\\"},\\\"whatsapp_feedback_block\\\":{\\\"type\\\":\\\"string\\\",\\\"description\\\":\\\"Short correction block using *asterisks* for WhatsApp bold: error → natural version + 1-line reason. Empty string when the message is great for the level\\\"},\\\"correction_feedback\\\":{\\\"type\\\":\\\"object\\\",\\\"properties\\\":{\\\"has_errors\\\":{\\\"type\\\":\\\"boolean\\\"},\\\"accuracy_score\\\":{\\\"type\\\":\\\"number\\\",\\\"minimum\\\":0,\\\"maximum\\\":100},\\\"errors\\\":{\\\"type\\\":\\\"array\\\",\\\"items\\\":{\\\"type\\\":\\\"object\\\",\\\"properties\\\":{\\\"original\\\":{\\\"type\\\":\\\"string\\\"},\\\"correction\\\":{\\\"type\\\":\\\"string\\\"},\\\"rule_tag\\\":{\\\"type\\\":\\\"string\\\",\\\"enum\\\":[\\\"verb_tense\\\",\\\"subject_verb_agreement\\\",\\\"article\\\",\\\"preposition\\\",\\\"word_order\\\",\\\"plural\\\",\\\"pronoun\\\",\\\"modal\\\",\\\"conditional\\\",\\\"passive\\\",\\\"phrasal_verb\\\",\\\"collocation\\\",\\\"false_friend\\\",\\\"literal_translation\\\",\\\"register\\\",\\\"spelling\\\",\\\"punctuation\\\",\\\"pronunciation\\\",\\\"idiom\\\",\\\"style\\\"]},\\\"explanation_pt\\\":{\\\"type\\\":\\\"string\\\",\\\"description\\\":\\\"Explanation (Portuguese up to B2; English from C1)\\\"}},\\\"required\\\":[\\\"original\\\",\\\"correction\\\",\\\"rule_tag\\\",\\\"explanation_pt\\\"],\\\"additionalProperties\\\":false}},\\\"native_phrasing\\\":{\\\"type\\\":\\\"string\\\",\\\"description\\\":\\\"How a native speaker would naturally say the whole message\\\"},\\\"cefr_demonstrated\\\":{\\\"type\\\":\\\"string\\\",\\\"enum\\\":[\\\"PRE_A1\\\",\\\"A1\\\",\\\"A2\\\",\\\"B1\\\",\\\"B2\\\",\\\"C1\\\",\\\"C2\\\"]}},\\\"required\\\":[\\\"has_errors\\\",\\\"accuracy_score\\\",\\\"errors\\\",\\\"native_phrasing\\\",\\\"cefr_demonstrated\\\"],\\\"additionalProperties\\\":false},\\\"new_vocab_items\\\":{\\\"maxItems\\\":3,\\\"type\\\":\\\"array\\\",\\\"items\\\":{\\\"type\\\":\\\"object\\\",\\\"properties\\\":{\\\"front_text\\\":{\\\"type\\\":\\\"string\\\",\\\"minLength\\\":1,\\\"description\\\":\\\"English chunk, collocation or phrasal verb\\\"},\\\"back_text\\\":{\\\"type\\\":\\\"string\\\",\\\"minLength\\\":1,\\\"description\\\":\\\"Brazilian Portuguese meaning\\\"},\\\"example_sentence\\\":{\\\"type\\\":\\\"string\\\",\\\"description\\\":\\\"Natural English example in a real-life context\\\"}},\\\"required\\\":[\\\"front_text\\\",\\\"back_text\\\",\\\"example_sentence\\\"],\\\"additionalProperties\\\":false}}},\\\"required\\\":[\\\"reply_message\\\",\\\"whatsapp_feedback_block\\\",\\\"correction_feedback\\\",\\\"new_vocab_items\\\"],\\\"additionalProperties\\\":false}\",\n].join('\\n');\n\nreturn [{ json: {\n  ...msg, level, text, transcript, clarity_score: clarity, speaking_seconds: seconds,\n  context: ctx, system,\n  user_content: (msg.media_kind === 'AUDIO' ? '[audio transcript] ' : '') + (text || '(empty message)'),\n} }];"
+      }
+    },
+    {
+      "id": "n7",
+      "name": "7. LLM Tutor (AI Gateway)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        280
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LLM_BASE_URL || 'https://ai-gateway.vercel.sh/v1' }}/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.LLM_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  model: $env.TUTOR_MODEL || 'anthropic/claude-sonnet-5-5',\n  temperature: 0.4,\n  response_format: { type: 'json_object' },\n  messages: [\n    { role: 'system', content: $json.system },\n    { role: 'user', content: $json.user_content }\n  ]\n}) }}",
+        "options": {
+          "timeout": 60000
+        }
+      }
+    },
+    {
+      "id": "n8",
+      "name": "8. Parsear JSON e montar mensagem",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        280
+      ],
+      "parameters": {
+        "jsCode": "// 8. Parses the LLM JSON safely and builds the WhatsApp message.\nconst input = $('6. Consolidar entrada + diretriz CEFR').first().json;\nconst raw = $json.choices?.[0]?.message?.content ?? '';\nlet ai;\ntry {\n  ai = JSON.parse(raw.replace(/^\\s*\\x60\\x60\\x60(?:json)?/i, '').replace(/\\x60\\x60\\x60\\s*$/, ''));\n} catch (e) {\n  ai = null;\n}\nconst fallback = {\n  reply_message: \"Sorry, I didn't get that. Can you say it again in a short sentence?\",\n  whatsapp_feedback_block: '',\n  correction_feedback: { has_errors: false, accuracy_score: null, errors: [], native_phrasing: '', cefr_demonstrated: input.level },\n  new_vocab_items: [],\n};\nif (!ai || typeof ai.reply_message !== 'string') ai = fallback;\n\nconst acc = Number(ai.correction_feedback?.accuracy_score);\nconst accuracy = Number.isFinite(acc) ? Math.max(0, Math.min(100, acc)) : null;\nconst vocab = (Array.isArray(ai.new_vocab_items) ? ai.new_vocab_items : [])\n  .filter(v => v && v.front_text && v.back_text).slice(0, 3);\n\nlet outbound = ai.reply_message.trim();\nif (ai.whatsapp_feedback_block && ai.whatsapp_feedback_block.trim()) {\n  outbound += '\\n\\n' + ai.whatsapp_feedback_block.trim();\n}\nif (vocab.length) {\n  outbound += '\\n\\n📌 ' + vocab.map(v => '*' + v.front_text + '* = ' + v.back_text).join(' · ');\n}\n\nreturn [{ json: {\n  phone_e164: input.phone_e164,\n  provider_message_id: input.provider_message_id,\n  media_kind: input.media_kind === 'AUDIO' ? 'AUDIO' : 'TEXT',\n  inbound_text: input.raw_text || null,\n  transcript: input.transcript,\n  full_name: input.full_name,\n  outbound_text: outbound,\n  ai_payload: ai,\n  accuracy_score: accuracy,\n  clarity_score: input.clarity_score,\n  speaking_seconds: input.speaking_seconds || 0,\n  new_vocab: vocab,\n} }];"
+      }
+    },
+    {
+      "id": "n9",
+      "name": "9. Salvar mensagens, flashcards e progresso",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1760,
+        280
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "SUPABASE_PG",
+          "name": "Supabase Postgres (service role)"
+        }
+      },
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select public.process_whatsapp_progress(\n  p_phone               => $1::text,\n  p_provider_message_id => $2::text,\n  p_media_kind          => $3::public.media_kind,\n  p_inbound_text        => nullif($4, ''),\n  p_transcript          => nullif($5, ''),\n  p_outbound_text       => $6::text,\n  p_ai_payload          => $7::jsonb,\n  p_accuracy_score      => nullif($8, '')::numeric,\n  p_clarity_score       => nullif($9, '')::numeric,\n  p_speaking_seconds    => coalesce(nullif($10, '')::numeric, 0),\n  p_new_vocab           => $11::jsonb,\n  p_full_name           => nullif($12, '')\n) as result;",
+        "options": {
+          "queryReplacement": "={{ [$json.phone_e164, $json.provider_message_id, $json.media_kind, $json.inbound_text ?? '', $json.transcript ?? '', $json.outbound_text, JSON.stringify($json.ai_payload), $json.accuracy_score ?? '', $json.clarity_score ?? '', $json.speaking_seconds ?? '', JSON.stringify($json.new_vocab), $json.full_name ?? ''] }}"
+        }
+      },
+      "notes": "Tudo numa transação: INBOUND + OUTBOUND em whatsapp_messages, flashcards, streak, médias 85/15, exame e promoção."
+    },
+    {
+      "id": "n10",
+      "name": "10. Enviar resposta no WhatsApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        280
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v21.0/{{ $env.WHATSAPP_PHONE_NUMBER_ID }}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.WHATSAPP_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ (() => {\n  const r = $json.result;\n  if (r.duplicate) return JSON.stringify({ skip: true });\n  const msg = $('8. Parsear JSON e montar mensagem').first().json;\n  let text = msg.outbound_text;\n  if (r.exam_unlocked_now) text += '\\n\\n🎯 *Exame final do ' + r.current_cefr + ' liberado!* Abra o app para fazer.';\n  if (r.promoted) text += '\\n\\n🏆 *Parabéns! Você subiu para o ' + r.current_cefr + '.* Novo módulo desbloqueado.';\n  text += '\\n\\n🔥 ' + r.streak_days + (r.streak_days === 1 ? ' dia' : ' dias') + ' de ofensiva';\n  return JSON.stringify({ messaging_product: 'whatsapp', to: msg.phone_e164.replace('+', ''), type: 'text', text: { preview_url: false, body: text } });\n})() }}",
+        "options": {}
+      },
+      "notes": "Para Evolution API troque a URL por {EVOLUTION_URL}/message/sendText/{instance} e o corpo por { number, text }. Duplicatas (result.duplicate) não reenviam nada."
+    }
+  ],
+  "connections": {
+    "1. Webhook WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "2. Normalizar payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Normalizar payload": {
+      "main": [
+        [
+          {
+            "node": "3. Ignorar from_me ou sem telefone",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Ignorar from_me ou sem telefone": {
+      "main": [
+        [
+          {
+            "node": "4. Buscar aluno e progresso",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "4. Buscar aluno e progresso": {
+      "main": [
+        [
+          {
+            "node": "5. É áudio?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5. É áudio?": {
+      "main": [
+        [
+          {
+            "node": "6. Consolidar entrada + diretriz CEFR",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "6. Consolidar entrada + diretriz CEFR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6. Consolidar entrada + diretriz CEFR": {
+      "main": [
+        [
+          {
+            "node": "7. LLM Tutor (AI Gateway)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "7. LLM Tutor (AI Gateway)": {
+      "main": [
+        [
+          {
+            "node": "8. Parsear JSON e montar mensagem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "8. Parsear JSON e montar mensagem": {
+      "main": [
+        [
+          {
+            "node": "9. Salvar mensagens, flashcards e progresso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "9. Salvar mensagens, flashcards e progresso": {
+      "main": [
+        [
+          {
+            "node": "10. Enviar resposta no WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

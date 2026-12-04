@@ -1,14 +1,70 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme inline {
   --font-sans: var(--font-geist-sans);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-good: var(--good);
+  --color-bad: var(--bad);
+}
+
+:root {
+  --bg: #fafaf9;
+  --surface: #ffffff;
+  --ink: #0c0a09;
+  --muted: #57534e;
+  --line: #e7e5e4;
+  --accent: #3730a3;
+  --accent-ink: #ffffff;
+  --good: #047857;
+  --bad: #b91c1c;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #0a0a0a;
+  --surface: #161616;
+  --ink: #fafafa;
+  --muted: #b5b5b5;
+  --line: #2a2a2a;
+  --accent: #a5b4fc;
+  --accent-ink: #0a0a0a;
+  --good: #6ee7b7;
+  --bad: #fca5a5;
+  color-scheme: dark;
+}
+
+html { background: var(--bg); color: var(--ink); }
+body { -webkit-font-smoothing: antialiased; }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+
+.parallax { will-change: transform; transform: translate3d(0, 0, 0); }
+@media (prefers-reduced-motion: reduce) {
+  .parallax { will-change: auto; transform: none !important; }
+  * { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
 
 @layer components {
+  .card { @apply rounded-2xl border border-line bg-surface p-5 sm:p-6; }
   .btn-primary {
-    @apply rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-40;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 font-semibold text-accent-ink transition hover:opacity-90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 font-medium transition hover:border-accent disabled:opacity-40;
   }
   .option {
-    @apply w-full rounded-xl border border-slate-200 bg-white p-4 text-left transition hover:border-indigo-400 hover:bg-indigo-50 active:scale-[0.99];
+    @apply w-full rounded-xl border border-line bg-surface p-4 text-left transition hover:border-accent active:scale-[0.99];
   }
+  .eyebrow { @apply text-xs font-semibold tracking-[0.14em] text-muted uppercase; }
+  .input { @apply w-full rounded-xl border border-line bg-surface p-3 text-ink placeholder:text-muted focus:border-accent focus:outline-none; }
+  .bar { @apply h-1.5 w-full overflow-hidden rounded-full bg-line; }
+  .bar > span { @apply block h-full rounded-full bg-accent transition-[width] duration-500; }
 }
