@@ -2,7 +2,7 @@ import { generateText, Output } from "ai";
 import { z } from "zod";
 import { CefrSchema, IngestionResult } from "@/lib/ai/contracts";
 import { ingestionSystemPrompt } from "@/lib/ai/prompts";
-import { AI_NOT_CONFIGURED, INGEST_MODEL, aiConfigured } from "@/lib/ai/model";
+import { AI_NOT_CONFIGURED, aiConfigured, ingestModel } from "@/lib/ai/model";
 import { fetchSourceText } from "@/lib/ingest/fetch-source";
 
 export const maxDuration = 120;
@@ -41,7 +41,7 @@ export async function POST(req: Request) {
 
   try {
     const { output } = await generateText({
-      model: INGEST_MODEL,
+      model: ingestModel(),
       output: Output.object({ schema: IngestionResult }),
       system: ingestionSystemPrompt(body.target_cefr),
       prompt: `SOURCE TYPE: ${body.source_type}\nSOURCE TITLE: ${title || "(untitled)"}\nSOURCE:\n"""\n${sourceText.slice(0, 40000)}\n"""`,

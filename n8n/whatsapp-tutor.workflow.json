@@ -162,7 +162,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.LLM_BASE_URL || 'https://ai-gateway.vercel.sh/v1' }}/chat/completions",
+        "url": "={{ $env.LLM_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai' }}/chat/completions",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -174,7 +174,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({\n  model: $env.TUTOR_MODEL || 'anthropic/claude-sonnet-5-5',\n  temperature: 0.4,\n  response_format: { type: 'json_object' },\n  messages: [\n    { role: 'system', content: $json.system },\n    { role: 'user', content: $json.user_content }\n  ]\n}) }}",
+        "jsonBody": "={{ JSON.stringify({\n  model: $env.TUTOR_MODEL || 'gemini-4-hydrogen',\n  temperature: 0.4,\n  response_format: { type: 'json_object' },\n  messages: [\n    { role: 'system', content: $json.system },\n    { role: 'user', content: $json.user_content }\n  ]\n}) }}",
         "options": {
           "timeout": 60000
         }

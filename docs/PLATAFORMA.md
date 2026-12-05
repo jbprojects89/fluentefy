@@ -19,13 +19,13 @@ Documento de referência da plataforma: arquitetura, matriz curricular, método,
                         │  /hub         YouTube · NotebookLM · Web → aula          │
                         │  /whatsapp    simulador do tutor                         │
                         │  /api/tutor   ─┐                                         │
-                        │  /api/ingest  ─┼─► AI SDK 7 ─► Vercel AI Gateway ─► LLM  │
+                        │  /api/ingest  ─┼─► AI SDK 7 ─► Google Gemini  │
                         │  /api/assess-writing ┘                                   │
                         └──────────────────────────────────────────────────────────┘
                                  │ (sync futuro: mesmas formas de dados)
                                  ▼
  WhatsApp (Meta Cloud API ou Evolution) ─► n8n (10 nós) ─► Supabase Postgres
-                                            │  LLM (AI Gateway, mesmo prompt)   process_whatsapp_progress()
+                                            │  Gemini (mesmo prompt)   process_whatsapp_progress()
                                             └─ STT (Whisper-compatível)
 ```
 
@@ -33,7 +33,7 @@ Documento de referência da plataforma: arquitetura, matriz curricular, método,
 |---|---|---|
 | Front | Next.js 16 + Tailwind 4, PWA instalável | Uma base para web e celular; deploy automático a cada push |
 | Estado do aluno | `localStorage` (`src/lib/learn/store.ts`) com o mesmo formato das tabelas | Funciona offline e sem login hoje; a sincronização com o Supabase reaproveita as formas |
-| IA | AI SDK 7 + Vercel AI Gateway, saída estruturada validada por Zod | Um contrato só para app e n8n; troca de modelo por variável (`TUTOR_MODEL`, `INGEST_MODEL`) |
+| IA | AI SDK 7 + Google Gemini (`gemini-4-hydrogen`, chave `GOOGLE_GENERATIVE_AI_API_KEY`), saída estruturada validada por Zod | Um contrato só para app e n8n; troca de modelo por variável (`TUTOR_MODEL`, `INGEST_MODEL`) |
 | Dados | Supabase Postgres com RLS | Regras de progresso numa função transacional, à prova de evento duplicado |
 | Automação | n8n | Webhook do WhatsApp, transcrição, LLM e envio sem servidor próprio |
 | Voz no app | Web Speech API (síntese e reconhecimento) | Custo zero; Chrome, Edge e Safari |
@@ -190,12 +190,12 @@ Arquivo para importar: `n8n/whatsapp-tutor.workflow.json` (gerado por `scripts/b
 | 4 | Postgres | Busca aluno, nível CEFR, módulo e progresso (devolve linha mesmo para aluno novo) |
 | 5 | IF · é áudio? | Roteia: o ramo de áudio é transcrito e avaliado no nó 6 |
 | 6 | Code · consolidar | Baixa o áudio, transcreve (endpoint compatível com OpenAI `/audio/transcriptions`, `verbose_json`), calcula a **clareza** pela confiança dos segmentos e monta o prompt com a diretriz do nível |
-| 7 | LLM (HTTP → AI Gateway) | Executa o prompt com `response_format: json_object` |
+| 7 | LLM (HTTP → Gemini, endpoint compatível com OpenAI) | Executa o prompt com `response_format: json_object` |
 | 8 | Code · parsear | Parse seguro com fallback, monta a mensagem final, extrai vocabulário e nota de acurácia |
 | 9 | Postgres · RPC | `process_whatsapp_progress`: salva INBOUND e OUTBOUND, flashcards, ofensiva, médias, exame e promoção |
 | 10 | HTTP Request | Envia a resposta; acrescenta aviso de **exame liberado** ou **subiu de nível** e a ofensiva; duplicatas não reenviam |
 
-**Variáveis no n8n:** `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `LLM_API_KEY` (chave do AI Gateway), `LLM_BASE_URL` (opcional), `TUTOR_MODEL` (opcional), `STT_API_KEY`, `STT_BASE_URL`, `STT_MODEL`. **Credencial:** Postgres do Supabase com a service role (id `SUPABASE_PG`).
+**Variáveis no n8n:** `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `LLM_API_KEY` (chave do Google AI Studio), `LLM_BASE_URL` (opcional), `TUTOR_MODEL` (opcional), `STT_API_KEY`, `STT_BASE_URL`, `STT_MODEL`. **Credencial:** Postgres do Supabase com a service role (id `SUPABASE_PG`).
 
 ---
 

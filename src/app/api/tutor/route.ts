@@ -2,7 +2,7 @@ import { generateText, Output } from "ai";
 import { z } from "zod";
 import { TutorReply, CefrSchema } from "@/lib/ai/contracts";
 import { tutorSystemPrompt } from "@/lib/ai/prompts";
-import { AI_NOT_CONFIGURED, TUTOR_MODEL, aiConfigured } from "@/lib/ai/model";
+import { AI_NOT_CONFIGURED, AI_NO_CREDIT, aiConfigured, isQuotaError, tutorModel } from "@/lib/ai/model";
 import { LANG_BY_CODE } from "@/lib/content/languages";
 import { LANG_CODES } from "@/lib/content/types";
 
@@ -28,7 +28,7 @@ export async function POST(req: Request) {
   const language = LANG_BY_CODE[lang].native === "English" ? "English" : `${LANG_BY_CODE[lang].native} (${LANG_BY_CODE[lang].name})`;
   try {
     const { output } = await generateText({
-      model: TUTOR_MODEL,
+      model: tutorModel(),
       output: Output.object({ schema: TutorReply }),
       system: tutorSystemPrompt(level, { channel, scenario, language, mode }),
       messages: [
@@ -39,10 +39,9 @@ export async function POST(req: Request) {
     return Response.json(output);
   } catch (err) {
     console.error("tutor failed", err);
-    const msg = String((err as Error)?.message ?? "");
-    const credit = /credit|billing|payment|quota|402|insufficient/i.test(msg);
+    const credit = isQuotaError(err);
     return Response.json(
-      { error: credit ? "A IA está sem créditos no AI Gateway da Vercel. Adicione créditos no painel para reativar o tutor." : "O tutor não respondeu agora. Tente de novo." },
+      { error: credit ? AI_NO_CREDIT : "O tutor não respondeu agora. Tente de novo." },
       { status: credit ? 402 : 502 },
     );
   }

@@ -1,8 +1,8 @@
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import { LEVELS } from "@/lib/placement/types";
+import { AI_NOT_CONFIGURED, aiConfigured, placementModel } from "@/lib/ai/model";
 
-const MODEL = process.env.PLACEMENT_MODEL ?? "anthropic/claude-sonnet-5-5";
 
 const Body = z.object({
   lang: z.enum(["en", "es"]),
@@ -28,19 +28,14 @@ export async function POST(req: Request) {
   if (!parsed.success) {
     return Response.json({ error: "Pedido inválido." }, { status: 400 });
   }
-  if (!process.env.AI_GATEWAY_API_KEY && !process.env.VERCEL_OIDC_TOKEN) {
-    return Response.json(
-      { error: "A correção por IA ainda não está configurada (falta AI_GATEWAY_API_KEY)." },
-      { status: 503 },
-    );
-  }
+  if (!aiConfigured()) return Response.json({ error: AI_NOT_CONFIGURED }, { status: 503 });
 
   const { lang, task, text, mode, estimatedLevel } = parsed.data;
   const language = lang === "en" ? "English" : "Spanish";
 
   try {
     const { output } = await generateText({
-      model: MODEL,
+      model: placementModel(),
       output: Output.object({ schema: Feedback }),
       system: [
         `You are an experienced ${language} teacher and certified CEFR examiner for Brazilian learners.`,
