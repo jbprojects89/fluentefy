@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import PlacementTest from "./PlacementTest";
 
-export const metadata: Metadata = { title: "Avaliação de nível · Fluente" };
+export const metadata: Metadata = { title: "Avaliação de nível" };
 
 export default function Page() {
   return (

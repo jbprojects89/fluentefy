@@ -1,5 +1,5 @@
 /** Best-effort server-side fetch of a source's text. NotebookLM has no public API: paste notes instead. */
-const UA = "Mozilla/5.0 (compatible; FluenteBot/1.0)";
+const UA = "Mozilla/5.0 (compatible; FluentlyBot/1.0)";
 
 function decodeEntities(s: string) {
   return s

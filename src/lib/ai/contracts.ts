@@ -10,13 +10,13 @@ export const CefrSchema = z.enum(CEFR);
 export const RULE_TAGS = [
   "verb_tense", "subject_verb_agreement", "article", "preposition", "word_order", "plural",
   "pronoun", "modal", "conditional", "passive", "phrasal_verb", "collocation", "false_friend",
-  "literal_translation", "register", "spelling", "punctuation", "pronunciation", "idiom", "style",
+  "literal_translation", "register", "spelling", "punctuation", "pronunciation", "idiom", "style", "gender_agreement", "conjugation", "case", "particle", "tone", "script",
 ] as const;
 
 export const VocabItem = z.object({
-  front_text: z.string().min(1).describe("English chunk, collocation or phrasal verb"),
+  front_text: z.string().min(1).describe("Chunk, collocation or phrasal verb in the target language"),
   back_text: z.string().min(1).describe("Brazilian Portuguese meaning"),
-  example_sentence: z.string().describe("Natural English example in a real-life context"),
+  example_sentence: z.string().describe("Natural example in the target language, in a real-life context"),
 });
 
 /** Tutor (WhatsApp and in-app chat). */

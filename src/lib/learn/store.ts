@@ -1,17 +1,28 @@
 "use client";
 
 /**
- * Learner state persisted in localStorage. The shape mirrors the Supabase
+ * Learner state persisted in localStorage, one profile per language plus a
+ * small global preferences record. The per-language shape mirrors the Supabase
  * tables (users, user_cefr_progress, flashcards, whatsapp_messages) so a sync
  * layer can push it later; recordInteraction() follows the exact rules of the
  * SQL function process_whatsapp_progress.
  */
 import { useSyncExternalStore } from "react";
 import { CEFR, MODULE_BY_LEVEL, ewma, nextLevel, readyForFinalExam, type Cefr } from "@/lib/curriculum";
+import { pack, type LangCode } from "@/lib/content";
 import { STARTER_DECK } from "./content";
 import { isActiveWord, newCard, review, intervalModifier, retention, type Card, type Grade, type ReviewLog } from "./srs";
 
 export type LevelStatus = "LOCKED" | "IN_PROGRESS" | "EXAM_READY" | "PASSED";
+export type SkillKey = "listening" | "speaking" | "pronunciation" | "reading" | "writing";
+
+export const SKILL_KEYS: { key: SkillKey; label: string; icon: string }[] = [
+  { key: "listening", label: "Listening", icon: "🎧" },
+  { key: "speaking", label: "Speaking", icon: "🗣️" },
+  { key: "pronunciation", label: "Pronúncia", icon: "👄" },
+  { key: "reading", label: "Reading", icon: "📖" },
+  { key: "writing", label: "Writing", icon: "✍️" },
+];
 
 export interface LevelProgress {
   status: LevelStatus;
@@ -41,7 +52,8 @@ export interface ChatMessage {
 }
 
 export interface LearnerState {
-  version: 1;
+  version: 2;
+  lang: LangCode;
   onboarded: boolean;
   level: Cefr;
   streak: number;
@@ -53,39 +65,62 @@ export interface LearnerState {
   plan: { date: string; done: string[] };
   chat: ChatMessage[];
   events: { at: number; text: string }[];
+  xp: number;
+  skills: Record<SkillKey, number | null>;
+  lessonsDone: string[];
+  exams: { at: number; level: Cefr; score: number; kind: "final" | "mock" }[];
 }
 
-const KEY = "fluente.learner.v1";
+export interface Prefs {
+  lang: LangCode;
+  started: LangCode[];
+  dailyGoalXp: number;
+  xpByDay: Record<string, number>;
+}
+
+const PREFS_KEY = "fluently.prefs.v1";
+const keyFor = (lang: LangCode) => `fluently.learner.${lang}.v2`;
 
 function emptyProgress(status: LevelStatus): LevelProgress {
   return { status, activeWords: 0, writing: null, listening: null, clarity: null, speakingMinutes: 0, interactions: 0, examScore: null };
 }
 
-function seedCards(level: Cefr): Card[] {
+export function seedCards(lang: LangCode, level: Cefr): Card[] {
   const now = Date.now();
-  return STARTER_DECK[level].map((s, i) =>
-    newCard({ front: s.front, back: s.back, example: s.example, ipa: s.ipa, cefr: level, origin: "SEED", createdAt: now + i }, now),
-  );
+  const fromPack = pack(lang)
+    .phrases.filter((p) => p.level === level)
+    .map((p, i) => newCard({ front: p.t, back: p.pt, example: p.ex, ipa: p.rom, cefr: level, origin: "SEED", createdAt: now + i, id: `SEED-${lang}-${p.t}` }, now));
+  const extra =
+    lang === "en"
+      ? STARTER_DECK[level].map((s, i) => newCard({ front: s.front, back: s.back, example: s.example, ipa: s.ipa, cefr: level, origin: "SEED", createdAt: now + 100 + i }, now))
+      : [];
+  const seen = new Set<string>();
+  return [...fromPack, ...extra].filter((c) => (seen.has(c.front.toLowerCase()) ? false : (seen.add(c.front.toLowerCase()), true)));
 }
 
-export function initialState(level: Cefr = "PRE_A1"): LearnerState {
+export function initialState(lang: LangCode = "en", level: Cefr = "PRE_A1"): LearnerState {
   const idx = CEFR.indexOf(level);
   const progress = Object.fromEntries(
     CEFR.map((c, i) => [c, emptyProgress(i < idx ? "PASSED" : i === idx ? "IN_PROGRESS" : "LOCKED")]),
   ) as Record<Cefr, LevelProgress>;
   return {
-    version: 1,
+    version: 2,
+    lang,
     onboarded: false,
     level,
     streak: 0,
     longestStreak: 0,
     lastStudyDate: null,
     progress,
-    cards: seedCards(level),
+    cards: seedCards(lang, level),
     reviewLog: [],
     plan: { date: today(), done: [] },
     chat: [],
     events: [],
+    xp: 0,
+    skills: { listening: null, speaking: null, pronunciation: null, reading: null, writing: null },
+    lessonsDone: [],
+    exams: [],
   };
 }
 
@@ -101,36 +136,76 @@ function yesterday(): string {
 
 /* ───────────── external store ───────────── */
 
-let state: LearnerState | null = null;
+let prefs: Prefs | null = null;
+const states = new Map<LangCode, LearnerState>();
 const listeners = new Set<() => void>();
+const hasWindow = () => typeof window !== "undefined";
 
-function load(): LearnerState {
-  if (state) return state;
+function read<T>(key: string): T | null {
   try {
-    const raw = typeof window !== "undefined" ? localStorage.getItem(KEY) : null;
-    state = raw ? (JSON.parse(raw) as LearnerState) : initialState();
+    const raw = hasWindow() ? localStorage.getItem(key) : null;
+    return raw ? (JSON.parse(raw) as T) : null;
   } catch {
-    state = initialState();
+    return null;
   }
-  if (state.plan.date !== today()) state = { ...state, plan: { date: today(), done: [] } };
-  return state;
 }
 
-function save(next: LearnerState) {
-  state = next;
+function write(key: string, value: unknown) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(next));
+    localStorage.setItem(key, JSON.stringify(value));
   } catch {
     /* quota or private mode: keep in memory */
   }
+}
+
+function loadPrefs(): Prefs {
+  if (prefs) return prefs;
+  prefs = read<Prefs>(PREFS_KEY) ?? { lang: "en", started: [], dailyGoalXp: 50, xpByDay: {} };
+  return prefs;
+}
+
+function savePrefs(next: Prefs) {
+  prefs = next;
+  write(PREFS_KEY, next);
+  listeners.forEach((l) => l());
+}
+
+/** Upgrades a v1 (English-only) profile to v2. */
+function migrate(raw: Partial<LearnerState> & { version?: number }, lang: LangCode): LearnerState {
+  const base = initialState(lang, (raw.level as Cefr) ?? "PRE_A1");
+  return { ...base, ...raw, version: 2, lang, skills: raw.skills ?? base.skills, xp: raw.xp ?? 0, lessonsDone: raw.lessonsDone ?? [], exams: raw.exams ?? [] } as LearnerState;
+}
+
+function loadLang(lang: LangCode): LearnerState {
+  const hit = states.get(lang);
+  if (hit) return hit;
+  let s = read<LearnerState>(keyFor(lang));
+  if (!s && lang === "en") {
+    const legacy = read<LearnerState>("fluente.learner.v1");
+    if (legacy) s = migrate(legacy, "en");
+  }
+  let st = s ? (s.version === 2 ? s : migrate(s, lang)) : initialState(lang);
+  if (st.plan.date !== today()) st = { ...st, plan: { date: today(), done: [] } };
+  states.set(lang, st);
+  return st;
+}
+
+function load(): LearnerState {
+  return loadLang(loadPrefs().lang);
+}
+
+function save(next: LearnerState) {
+  states.set(next.lang, next);
+  write(keyFor(next.lang), next);
   listeners.forEach((l) => l());
 }
 
 function subscribe(l: () => void) {
   listeners.add(l);
   const onStorage = (e: StorageEvent) => {
-    if (e.key === KEY) {
-      state = null;
+    if (e.key?.startsWith("fluently.")) {
+      prefs = null;
+      states.clear();
       l();
     }
   };
@@ -146,8 +221,17 @@ export function useLearner(): LearnerState | null {
   return useSyncExternalStore<LearnerState | null>(subscribe, load, () => null);
 }
 
+export function usePrefs(): Prefs | null {
+  return useSyncExternalStore<Prefs | null>(subscribe, loadPrefs, () => null);
+}
+
 export function getLearner(): LearnerState {
   return load();
+}
+
+/** Summary of every language the learner has started (for the profile page). */
+export function allProfiles(): LearnerState[] {
+  return loadPrefs().started.map(loadLang);
 }
 
 function update(fn: (s: LearnerState) => LearnerState) {
@@ -155,6 +239,11 @@ function update(fn: (s: LearnerState) => LearnerState) {
 }
 
 /* ───────────── actions ───────────── */
+
+export function setLanguage(lang: LangCode) {
+  const p = loadPrefs();
+  savePrefs({ ...p, lang });
+}
 
 function touchStreak(s: LearnerState): LearnerState {
   const t = today();
@@ -167,18 +256,50 @@ function logEvent(s: LearnerState, text: string): LearnerState {
   return { ...s, events: [{ at: Date.now(), text }, ...s.events].slice(0, 30) };
 }
 
+function bumpXp(s: LearnerState, n: number): LearnerState {
+  if (n <= 0) return s;
+  const p = loadPrefs();
+  const t = today();
+  prefs = { ...p, xpByDay: { ...p.xpByDay, [t]: (p.xpByDay[t] ?? 0) + n } };
+  write(PREFS_KEY, prefs);
+  return { ...s, xp: s.xp + n };
+}
+
+export function addXp(n: number) {
+  update((s) => bumpXp(touchStreak(s), n));
+}
+
 export function startAtLevel(level: Cefr) {
-  const fresh = initialState(level);
+  const p = loadPrefs();
+  const lang = p.lang;
+  const fresh = initialState(lang, level);
   update((s) => ({
     ...fresh,
     onboarded: true,
-    // keep anything the learner already built
     cards: [...s.cards.filter((c) => c.origin !== "SEED"), ...fresh.cards],
     streak: s.streak,
     longestStreak: s.longestStreak,
     lastStudyDate: s.lastStudyDate,
+    xp: s.xp,
+    skills: s.skills,
+    lessonsDone: s.lessonsDone,
+    exams: s.exams,
     events: [{ at: Date.now(), text: `Trilha iniciada no ${level.replace("_", "-")}` }, ...s.events],
   }));
+  if (!p.started.includes(lang)) savePrefs({ ...loadPrefs(), started: [...loadPrefs().started, lang] });
+}
+
+/** Updates one of the 5 skill scores (0..100) with the same 85/15 moving average. */
+export function recordSkill(skill: SkillKey, score: number, xp = 5) {
+  update((s0) => {
+    const s = touchStreak(s0);
+    const prev = s.skills[skill];
+    const p = { ...s.progress[s.level] };
+    if (skill === "listening" || skill === "reading") p.listening = p.listening == null ? score : ewma(p.listening, score);
+    if (skill === "writing") p.writing = p.writing == null ? score : ewma(p.writing, score);
+    if (skill === "pronunciation") p.clarity = p.clarity == null ? score : ewma(p.clarity, score);
+    return bumpXp({ ...s, progress: { ...s.progress, [s.level]: p }, skills: { ...s.skills, [skill]: prev == null ? score : ewma(prev, score) } }, xp);
+  });
 }
 
 export interface Interaction {
@@ -188,6 +309,7 @@ export interface Interaction {
   speakingSeconds?: number;
   newVocab?: { front_text: string; back_text: string; example_sentence?: string; ipa_phonetic?: string }[];
   origin?: Card["origin"];
+  spoken?: boolean;
 }
 
 export interface InteractionResult {
@@ -202,9 +324,20 @@ export function recordInteraction(i: Interaction): InteractionResult {
     let s = touchStreak(s0);
     const lvl = s.level;
     const p = { ...s.progress[lvl] };
-    if (i.accuracy != null) p.writing = p.writing == null ? i.accuracy : ewma(p.writing, i.accuracy);
-    if (i.clarity != null) p.clarity = p.clarity == null ? i.clarity : ewma(p.clarity, i.clarity);
-    if (i.listening != null) p.listening = p.listening == null ? i.listening : ewma(p.listening, i.listening);
+    const skills = { ...s.skills };
+    if (i.accuracy != null) {
+      p.writing = p.writing == null ? i.accuracy : ewma(p.writing, i.accuracy);
+      const k: SkillKey = i.spoken ? "speaking" : "writing";
+      skills[k] = skills[k] == null ? i.accuracy : ewma(skills[k]!, i.accuracy);
+    }
+    if (i.clarity != null) {
+      p.clarity = p.clarity == null ? i.clarity : ewma(p.clarity, i.clarity);
+      skills.pronunciation = skills.pronunciation == null ? i.clarity : ewma(skills.pronunciation, i.clarity);
+    }
+    if (i.listening != null) {
+      p.listening = p.listening == null ? i.listening : ewma(p.listening, i.listening);
+      skills.listening = skills.listening == null ? i.listening : ewma(skills.listening, i.listening);
+    }
     p.speakingMinutes = Math.round((p.speakingMinutes + (i.speakingSeconds ?? 0) / 60) * 100) / 100;
     p.interactions += 1;
 
@@ -214,7 +347,7 @@ export function recordInteraction(i: Interaction): InteractionResult {
       if (!v.front_text?.trim() || existing.has(v.front_text.trim().toLowerCase())) continue;
       existing.add(v.front_text.trim().toLowerCase());
       added.push(
-        newCard({ front: v.front_text.trim(), back: v.back_text, example: v.example_sentence, ipa: v.ipa_phonetic, cefr: lvl, origin: i.origin ?? "WHATSAPP" }),
+        newCard({ id: `${i.origin ?? "WHATSAPP"}-${s.lang}-${v.front_text.trim()}`, front: v.front_text.trim(), back: v.back_text, example: v.example_sentence, ipa: v.ipa_phonetic, cefr: lvl, origin: i.origin ?? "WHATSAPP" }),
       );
     }
     p.activeWords += added.length;
@@ -233,7 +366,8 @@ export function recordInteraction(i: Interaction): InteractionResult {
       s = logEvent(s, `Exame final do ${lvl.replace("_", "-")} liberado`);
     }
     if (added.length) s = logEvent(s, `+${added.length} ${added.length === 1 ? "expressão" : "expressões"} no seu baralho`);
-    return { ...s, progress: { ...s.progress, [lvl]: p }, cards: [...s.cards, ...added] };
+    s = bumpXp(s, 10 + added.length * 2);
+    return { ...s, skills, progress: { ...s.progress, [lvl]: p }, cards: [...s.cards, ...added] };
   });
   return result;
 }
@@ -248,17 +382,36 @@ export function reviewCard(id: string, grade: Grade) {
     const becameActive = !isActiveWord(card) && isActiveWord(updated);
     const p = { ...s.progress[s.level] };
     if (becameActive) p.activeWords += 1;
-    return {
-      ...s,
-      progress: { ...s.progress, [s.level]: p },
-      cards: s.cards.map((c) => (c.id === id ? updated : c)),
-      reviewLog: [...s.reviewLog, { at: Date.now(), cardId: id, grade, mature: card.interval >= 1 }].slice(-2000),
-    };
+    return bumpXp(
+      {
+        ...s,
+        progress: { ...s.progress, [s.level]: p },
+        cards: s.cards.map((c) => (c.id === id ? updated : c)),
+        reviewLog: [...s.reviewLog, { at: Date.now(), cardId: id, grade, mature: card.interval >= 1 }].slice(-2000),
+      },
+      grade >= 2 ? 2 : 1,
+    );
   });
 }
 
 export function addCards(cards: Interaction["newVocab"], origin: Card["origin"] = "INGEST"): number {
   return recordInteraction({ newVocab: cards, origin }).newWords;
+}
+
+export function completeLesson(id: string, scorePct: number) {
+  update((s0) => {
+    const s = touchStreak(s0);
+    const first = !s.lessonsDone.includes(id);
+    const next = logEvent({ ...s, lessonsDone: first ? [...s.lessonsDone, id] : s.lessonsDone }, `Lição concluída: ${scorePct}%`);
+    return bumpXp(next, first ? 30 : 10);
+  });
+}
+
+export function recordMockExam(level: Cefr, score: number) {
+  update((s0) => {
+    const s = touchStreak(s0);
+    return bumpXp(logEvent({ ...s, exams: [{ at: Date.now(), level, score, kind: "mock" as const }, ...s.exams].slice(0, 30) }, `Simulado ${level.replace("_", "-")}: ${score}%`), 25);
+  });
 }
 
 export function togglePlanBlock(id: string) {
@@ -286,18 +439,23 @@ export function recordFinalExam(score: number): { passed: boolean; next: Cefr | 
     const mod = MODULE_BY_LEVEL[lvl];
     const p = { ...s.progress[lvl], examScore: Math.max(s.progress[lvl].examScore ?? 0, score) };
     const passed = p.status === "EXAM_READY" && score >= mod.milestones.examPct;
+    s = { ...s, exams: [{ at: Date.now(), level: lvl, score, kind: "final" as const }, ...s.exams].slice(0, 30) };
     if (!passed) return logEvent({ ...s, progress: { ...s.progress, [lvl]: p } }, `Exame ${lvl.replace("_", "-")}: ${score}%`);
     p.status = "PASSED";
     const nxt = nextLevel(lvl);
     const progress = { ...s.progress, [lvl]: p };
     if (nxt) progress[nxt] = { ...progress[nxt], status: "IN_PROGRESS" };
     out = { passed: true, next: nxt };
-    s = logEvent({ ...s, progress, level: nxt ?? lvl, cards: nxt ? [...s.cards, ...seedCards(nxt)] : s.cards }, nxt ? `Promovido para ${nxt}` : "C2 concluído");
-    return s;
+    s = logEvent({ ...s, progress, level: nxt ?? lvl, cards: nxt ? [...s.cards, ...seedCards(s.lang, nxt)] : s.cards }, nxt ? `Promovido para ${nxt}` : "C2 concluído");
+    return bumpXp(s, 200);
   });
   return out;
 }
 
 export function resetAll() {
-  save(initialState());
+  save(initialState(loadPrefs().lang));
+}
+
+export function setDailyGoal(xp: number) {
+  savePrefs({ ...loadPrefs(), dailyGoalXp: xp });
 }

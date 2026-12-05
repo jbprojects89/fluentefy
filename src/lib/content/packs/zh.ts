@@ -1,0 +1,78 @@
+import { lines, rows, WRITING } from "../helpers";
+import type { LangPack } from "../types";
+
+export const zh: LangPack = {
+  code: "zh",
+  phrases: rows([
+    ["你好", "Olá", "PRE_A1", "greetings", "王老师，你好！", "Olá, professor Wang!", "nǐ hǎo"],
+    ["早上好", "Bom dia", "PRE_A1", "greetings", "早上好！今天天气很好。", "Bom dia! Hoje o tempo está ótimo.", "zǎoshang hǎo"],
+    ["你好吗？", "Como vai?", "PRE_A1", "greetings", "好久不见，你好吗？", "Há quanto tempo! Como vai?", "nǐ hǎo ma?"],
+    ["明天见", "Até amanhã", "PRE_A1", "greetings", "再见，明天见！", "Tchau, até amanhã!", "míngtiān jiàn"],
+    ["我叫…", "Eu me chamo…", "PRE_A1", "intro", "我叫安娜。", "Eu me chamo Ana.", "wǒ jiào…"],
+    ["很高兴认识你", "Prazer em conhecer", "PRE_A1", "intro", "很高兴认识你！", "Prazer em conhecer você!", "hěn gāoxìng rènshi nǐ"],
+    ["我是巴西人", "Sou brasileiro(a)", "PRE_A1", "intro", "我是巴西人，我从圣保罗来。", "Sou brasileiro, venho de São Paulo.", "wǒ shì Bāxī rén"],
+    ["现在几点？", "Que horas são?", "PRE_A1", "numbers", "请问，现在几点？", "Com licença, que horas são?", "xiànzài jǐ diǎn?"],
+    ["七点半", "Sete e meia", "PRE_A1", "numbers", "现在七点半。", "Agora são sete e meia.", "qī diǎn bàn"],
+    ["多少钱？", "Quanto custa?", "PRE_A1", "numbers", "这个多少钱？", "Quanto custa isto?", "duōshao qián?"],
+    ["我要一杯咖啡", "Quero um café", "PRE_A1", "food", "你好，我要一杯咖啡。", "Olá, quero um café.", "wǒ yào yì bēi kāfēi"],
+    ["买单", "A conta", "A1", "food", "服务员，买单！", "Garçom, a conta!", "mǎidān"],
+    ["很好吃！", "Muito gostoso!", "A1", "food", "这个饺子很好吃！", "Este jiaozi está muito gostoso!", "hěn hǎochī"],
+    ["地铁站在哪儿？", "Onde fica a estação de metrô?", "PRE_A1", "travel", "请问，地铁站在哪儿？", "Com licença, onde fica o metrô?", "dìtiě zhàn zài nǎr?"],
+    ["往左拐", "Vire à esquerda", "A1", "travel", "一直走，然后往左拐。", "Siga reto e depois vire à esquerda.", "wǎng zuǒ guǎi"],
+    ["我预订了房间", "Reservei um quarto", "A1", "travel", "我预订了两个晚上。", "Reservei duas noites.", "wǒ yùdìng le fángjiān"],
+    ["我只是看看", "Só estou olhando", "A1", "shopping", "谢谢，我只是看看。", "Obrigado, só estou olhando.", "wǒ zhǐshì kànkan"],
+    ["可以试一下吗？", "Posso experimentar?", "A1", "shopping", "这件衣服可以试一下吗？", "Posso experimentar esta roupa?", "kěyǐ shì yíxià ma?"],
+    ["可以用微信支付吗？", "Posso pagar com WeChat?", "A1", "shopping", "可以用微信支付吗？", "Posso pagar com WeChat?", "kěyǐ yòng Wēixìn zhīfù ma?"],
+    ["我六点起床", "Acordo às seis", "A1", "routine", "我每天六点起床。", "Acordo às seis todo dia.", "wǒ liù diǎn qǐchuáng"],
+    ["我坐地铁上班", "Vou trabalhar de metrô", "A1", "routine", "我每天坐地铁上班。", "Vou trabalhar de metrô todo dia.", "wǒ zuò dìtiě shàngbān"],
+    ["我在做饭", "Estou cozinhando", "A2", "routine", "我现在在做饭。", "Agora estou cozinhando.", "wǒ zài zuò fàn"],
+    ["我在开会", "Estou em reunião", "A2", "work", "不好意思，我在开会。", "Desculpe, estou em reunião.", "wǒ zài kāihuì"],
+    ["请把报告发给我", "Por favor, me envie o relatório", "B1", "work", "请明天把报告发给我。", "Por favor, me envie o relatório amanhã.", "qǐng bǎ bàogào fā gěi wǒ"],
+    ["辛苦了", "Bom trabalho / obrigado pelo esforço", "A2", "work", "大家辛苦了！", "Bom trabalho, pessoal!", "xīnkǔ le"],
+    ["我头疼", "Estou com dor de cabeça", "A1", "health", "我从昨天开始头疼。", "Estou com dor de cabeça desde ontem.", "wǒ tóu téng"],
+    ["我要去医院", "Preciso ir ao hospital", "A2", "health", "我不舒服，我要去医院。", "Não estou bem, preciso ir ao hospital.", "wǒ yào qù yīyuàn"],
+    ["我觉得…", "Eu acho que…", "B1", "social", "我觉得这个主意很好。", "Acho que essa ideia é muito boa.", "wǒ juéde…"],
+    ["我同意", "Concordo", "A2", "social", "我同意你的看法。", "Concordo com sua opinião.", "wǒ tóngyì"],
+    ["一起去吧！", "Vamos juntos!", "A2", "social", "周末一起去看电影吧！", "Vamos ao cinema juntos no fim de semana!", "yìqǐ qù ba"],
+  ]),
+  dialogues: [
+    {
+      id: "zh-cafe", title: "在咖啡店 (No café)", level: "PRE_A1", theme: "food", setting: "Um café em Xangai.",
+      speakers: { A: "服务员", B: "你" },
+      lines: lines([
+        ["A", "你好，你要什么？", "Olá, o que você quer?", "nǐ hǎo, nǐ yào shénme?"],
+        ["B", "我要一杯咖啡。", "Quero um café.", "wǒ yào yì bēi kāfēi"],
+        ["A", "热的还是冰的？", "Quente ou gelado?", "rè de háishi bīng de?"],
+        ["B", "热的。多少钱？", "Quente. Quanto custa?", "rè de. duōshao qián?"],
+        ["A", "二十五块。", "Vinte e cinco yuans.", "èrshíwǔ kuài"],
+        ["B", "可以用微信支付吗？", "Posso pagar com WeChat?", "kěyǐ yòng Wēixìn zhīfù ma?"],
+        ["A", "可以。谢谢！", "Pode. Obrigado!", "kěyǐ. xièxie!"],
+      ]),
+    },
+  ],
+  readings: [
+    {
+      id: "zh-r1", title: "我的一天 (Meu dia)", level: "A1",
+      text: "我叫李明。我每天七点起床，吃早饭，然后坐地铁上班。中午我和同事一起吃饭。晚上我在家做饭，看书。周末我去公园跑步。",
+      rom: "Wǒ jiào Lǐ Míng. Wǒ měitiān qī diǎn qǐchuáng, chī zǎofàn, ránhòu zuò dìtiě shàngbān. Zhōngwǔ wǒ hé tóngshì yìqǐ chīfàn. Wǎnshang wǒ zài jiā zuò fàn, kàn shū. Zhōumò wǒ qù gōngyuán pǎobù.",
+      glossary: [{ t: "然后 (ránhòu)", pt: "depois" }, { t: "同事 (tóngshì)", pt: "colegas de trabalho" }, { t: "跑步 (pǎobù)", pt: "correr" }],
+      questions: [
+        { q: "Como Li Ming vai ao trabalho?", options: ["De metrô", "De ônibus", "De bicicleta"], answer: 0 },
+        { q: "Com quem almoça?", options: ["Sozinho", "Com colegas", "Com a família"], answer: 1 },
+        { q: "O que faz no fim de semana?", options: ["Corre no parque", "Cozinha", "Lê livros"], answer: 0 },
+      ],
+    },
+  ],
+  grammar: [
+    { prompt: "你是学生___？", options: ["吗", "呢", "的"], answer: 0, explain: "吗 (ma) no fim transforma a frase em pergunta sim/não.", level: "PRE_A1", topic: "perguntas com 吗" },
+    { prompt: "我有三___书。", options: ["个", "本", "杯"], answer: 1, explain: "Classificador de livros: 本 (běn).", level: "A1", topic: "classificadores" },
+    { prompt: "我___北京工作。", options: ["在", "是", "有"], answer: 0, explain: "在 (zài) indica onde algo acontece.", level: "A1", topic: "在" },
+    { prompt: "我昨天去___上海。", options: ["了", "过", "的"], answer: 0, explain: "了 (le) marca ação concluída.", level: "A2", topic: "aspecto 了" },
+  ],
+  pronunciation: [
+    { title: "Os 4 tons", tip: "1º alto e reto, 2º sobe, 3º desce e sobe, 4º desce forte. O tom muda o significado!", pairs: [["mā 妈 (mãe)", "mǎ 马 (cavalo)"], ["mà 骂 (xingar)", "má 麻 (cânhamo)"]] },
+    { title: "X, Q e J", tip: "X ≈ 'ç' com sorriso; Q ≈ 'tch' com sopro; J ≈ 'dj' sem sopro.", pairs: [["xiè 谢", "qǐ 起"], ["jiā 家", "qiān 千"]] },
+    { title: "ZH, CH, SH (retroflexas)", tip: "Ponta da língua curvada para trás, no céu da boca.", pairs: [["zhōng 中", "zōng 宗"], ["shì 是", "sì 四"]] },
+  ],
+  writing: WRITING,
+};

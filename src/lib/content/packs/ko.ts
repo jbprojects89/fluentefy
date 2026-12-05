@@ -1,0 +1,75 @@
+import { lines, rows, WRITING } from "../helpers";
+import type { LangPack } from "../types";
+
+export const ko: LangPack = {
+  code: "ko",
+  phrases: rows([
+    ["안녕하세요", "Olá", "PRE_A1", "greetings", "선생님, 안녕하세요.", "Olá, professor.", "annyeonghaseyo"],
+    ["잘 지내요?", "Tudo bem?", "PRE_A1", "greetings", "민수 씨, 잘 지내요?", "Minsu, tudo bem?", "jal jinaeyo?"],
+    ["네, 잘 지내요", "Sim, tudo bem", "PRE_A1", "greetings", "네, 잘 지내요. 고마워요.", "Sim, tudo bem. Obrigado.", "ne, jal jinaeyo"],
+    ["안녕히 가세요", "Tchau (para quem vai)", "PRE_A1", "greetings", "내일 봐요. 안녕히 가세요.", "Até amanhã. Tchau.", "annyeonghi gaseyo"],
+    ["저는 …이에요/예요", "Eu sou…", "PRE_A1", "intro", "저는 마리아예요.", "Eu sou a Maria.", "jeoneun … ieyo/yeyo"],
+    ["만나서 반가워요", "Prazer em conhecer", "PRE_A1", "intro", "만나서 반가워요.", "Prazer em conhecer.", "mannaseo bangawoyo"],
+    ["브라질에서 왔어요", "Vim do Brasil", "PRE_A1", "intro", "저는 브라질에서 왔어요.", "Eu vim do Brasil.", "beurajireseo wasseoyo"],
+    ["지금 몇 시예요?", "Que horas são?", "PRE_A1", "numbers", "실례지만, 지금 몇 시예요?", "Com licença, que horas são?", "jigeum myeot siyeyo?"],
+    ["일곱 시 반이에요", "São sete e meia", "PRE_A1", "numbers", "지금 일곱 시 반이에요.", "Agora são sete e meia.", "ilgop si banieyo"],
+    ["얼마예요?", "Quanto custa?", "PRE_A1", "numbers", "이거 얼마예요?", "Quanto custa isto?", "eolmayeyo?"],
+    ["커피 주세요", "Um café, por favor", "PRE_A1", "food", "아메리카노 한 잔 주세요.", "Um americano, por favor.", "keopi juseyo"],
+    ["계산해 주세요", "A conta, por favor", "A1", "food", "여기요, 계산해 주세요.", "Com licença, a conta, por favor.", "gyesanhae juseyo"],
+    ["맛있어요!", "Está gostoso!", "A1", "food", "이 김치찌개 정말 맛있어요!", "Este ensopado de kimchi está muito gostoso!", "masisseoyo"],
+    ["역이 어디예요?", "Onde fica a estação?", "PRE_A1", "travel", "실례합니다, 역이 어디예요?", "Com licença, onde fica a estação?", "yeogi eodiyeyo?"],
+    ["왼쪽으로 가세요", "Vá para a esquerda", "A1", "travel", "저기에서 왼쪽으로 가세요.", "Ali, vá para a esquerda.", "oenjjogeuro gaseyo"],
+    ["예약했어요", "Fiz reserva", "A1", "travel", "이틀 예약했어요.", "Reservei duas noites.", "yeyakaesseoyo"],
+    ["그냥 구경하고 있어요", "Só estou olhando", "A1", "shopping", "괜찮아요, 그냥 구경하고 있어요.", "Tudo bem, só estou olhando.", "geunyang gugyeonghago isseoyo"],
+    ["입어 봐도 돼요?", "Posso provar?", "A1", "shopping", "이거 입어 봐도 돼요?", "Posso provar isto?", "ibeo bwado dwaeyo?"],
+    ["카드 돼요?", "Aceita cartão?", "A1", "shopping", "카드 돼요?", "Aceita cartão?", "kadeu dwaeyo?"],
+    ["여섯 시에 일어나요", "Acordo às seis", "A1", "routine", "저는 보통 여섯 시에 일어나요.", "Eu normalmente acordo às seis.", "yeoseot sie ireonayo"],
+    ["지하철로 회사에 가요", "Vou à empresa de metrô", "A1", "routine", "매일 지하철로 회사에 가요.", "Vou de metrô à empresa todo dia.", "jihacheollo hoesae gayo"],
+    ["요리하고 있어요", "Estou cozinhando", "A2", "routine", "지금 요리하고 있어요.", "Agora estou cozinhando.", "yorihago isseoyo"],
+    ["회의 중이에요", "Estou em reunião", "A2", "work", "미안해요, 지금 회의 중이에요.", "Desculpe, estou em reunião agora.", "hoeui jungieyo"],
+    ["보고서를 보내 주시겠어요?", "Poderia me enviar o relatório?", "B1", "work", "내일까지 보고서를 보내 주시겠어요?", "Poderia enviar o relatório até amanhã?", "bogoseoreul bonae jusigesseoyo?"],
+    ["수고하셨습니다", "Bom trabalho / obrigado pelo esforço", "A2", "work", "오늘도 수고하셨습니다.", "Bom trabalho hoje também.", "sugohasyeotseumnida"],
+    ["머리가 아파요", "Estou com dor de cabeça", "A1", "health", "어제부터 머리가 아파요.", "Estou com dor de cabeça desde ontem.", "meoriga apayo"],
+    ["병원에 가야 해요", "Preciso ir ao hospital", "A2", "health", "아파서 병원에 가야 해요.", "Estou doente, preciso ir ao hospital.", "byeongwone gaya haeyo"],
+    ["저도 그렇게 생각해요", "Também acho", "A2", "social", "네, 저도 그렇게 생각해요.", "Sim, também acho.", "jeodo geureoke saenggakaeyo"],
+    ["같이 갈래요?", "Vamos juntos?", "A2", "social", "주말에 같이 영화 보러 갈래요?", "Vamos ver um filme juntos no fim de semana?", "gachi gallaeyo?"],
+  ]),
+  dialogues: [
+    {
+      id: "ko-cafe", title: "카페에서 (No café)", level: "PRE_A1", theme: "food", setting: "Um café em Seul.",
+      speakers: { A: "직원", B: "나" },
+      lines: lines([
+        ["A", "어서 오세요. 뭐 드릴까요?", "Bem-vindo. O que vai querer?", "eoseo oseyo. mwo deurilkkayo?"],
+        ["B", "아메리카노 한 잔 주세요.", "Um americano, por favor.", "amerikano han jan juseyo"],
+        ["A", "따뜻한 거요, 아이스요?", "Quente ou gelado?", "ttatteutan geoyo, aiseuyo?"],
+        ["B", "아이스요. 얼마예요?", "Gelado. Quanto custa?", "aiseuyo. eolmayeyo?"],
+        ["A", "사천오백 원이에요.", "São 4.500 wons.", "sacheonobaek wonieyo"],
+        ["B", "카드 돼요?", "Aceita cartão?", "kadeu dwaeyo?"],
+        ["A", "네, 됩니다. 감사합니다.", "Sim, aceita. Obrigado.", "ne, doemnida. gamsahamnida"],
+      ]),
+    },
+  ],
+  readings: [
+    {
+      id: "ko-r1", title: "나의 하루 (Meu dia)", level: "A1",
+      text: "저는 지수예요. 매일 일곱 시에 일어나요. 아침을 먹고 버스로 학교에 가요. 점심에는 비빔밥을 먹어요. 저녁에는 친구와 같이 공부해요. 주말에는 한강 공원에 가요.",
+      rom: "Jeoneun Jisuyeyo. Maeil ilgop sie ireonayo. Achimeul meokgo beoseuro hakgyoe gayo. Jeomsimeneun bibimbabeul meogeoyo. Jeonyeogeneun chinguwa gachi gongbuhaeyo. Jumareneun Hangang gongwone gayo.",
+      glossary: [{ t: "매일 (maeil)", pt: "todo dia" }, { t: "학교 (hakgyo)", pt: "escola" }, { t: "공부해요 (gongbuhaeyo)", pt: "estudo" }],
+      questions: [
+        { q: "Como Jisu vai à escola?", options: ["De ônibus", "De metrô", "A pé"], answer: 0 },
+        { q: "O que come no almoço?", options: ["Kimchi", "Bibimbap", "Lámen"], answer: 1 },
+      ],
+    },
+  ],
+  grammar: [
+    { prompt: "저___ 학생이에요.", options: ["는", "를", "에"], answer: 0, explain: "는 marca o tópico depois de vogal.", level: "PRE_A1", topic: "partícula 은/는" },
+    { prompt: "커피___ 마셔요.", options: ["는", "를", "에"], answer: 1, explain: "를 marca o objeto depois de vogal.", level: "PRE_A1", topic: "partícula 을/를" },
+    { prompt: "학교___ 가요.", options: ["에", "를", "가"], answer: 0, explain: "에 indica destino.", level: "A1", topic: "partícula 에" },
+    { prompt: "어제 영화를 ___.", options: ["봐요", "봤어요", "볼 거예요"], answer: 1, explain: "Passado: 봤어요.", level: "A1", topic: "passado" },
+  ],
+  pronunciation: [
+    { title: "Três tipos de consoante", tip: "Suave (ㄱ), aspirada com sopro (ㅋ) e tensa sem ar (ㄲ).", pairs: [["가 (ga)", "카 (ka)"], ["다 (da)", "타 (ta)"], ["바 (ba)", "빠 (ppa)"]] },
+    { title: "ㅓ vs ㅗ", tip: "ㅓ (eo) é aberto, boca relaxada; ㅗ (o) com lábios arredondados.", pairs: [["거 (geo)", "고 (go)"], ["서 (seo)", "소 (so)"]] },
+  ],
+  writing: WRITING,
+};

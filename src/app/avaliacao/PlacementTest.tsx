@@ -13,7 +13,7 @@ import {
 } from "@/lib/placement/engine";
 import { saveResult } from "@/lib/placement/storage";
 import { useRouter } from "next/navigation";
-import { startAtLevel } from "@/lib/learn/store";
+import { setLanguage, startAtLevel } from "@/lib/learn/store";
 import type { Cefr } from "@/lib/curriculum";
 import {
   LEVELS,
@@ -466,11 +466,12 @@ function Result(props: {
         </Card>
       )}
 
-      {result.lang === "en" && (
+      {(result.lang === "en" || result.lang === "es") && (
         <button
           onClick={() => {
+            setLanguage(result.lang as "en" | "es");
             startAtLevel(result.theta < 0.5 ? "PRE_A1" : (result.level as Cefr));
-            router.push("/estudar");
+            router.push("/inicio");
           }}
           className="btn-primary"
         >

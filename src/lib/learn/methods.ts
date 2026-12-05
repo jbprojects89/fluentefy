@@ -66,8 +66,42 @@ export const METHODS = [
 ] as const;
 
 export const DAILY_PLAN = [
-  { id: "wa-morning", minutes: 5, when: "Manhã", where: "WhatsApp", what: "Responda à pílula do dia com uma frase curta em texto ou áudio. Travou? Peça ajuda e repita a versão do tutor.", href: "/whatsapp" },
-  { id: "srs-break", minutes: 7, when: "Intervalo", where: "App", what: "Revise os flashcards do dia e faça um micro-exercício de pronúncia com shadowing de uma frase curta.", href: "/estudar#revisao" },
-  { id: "yt-afternoon", minutes: 8, when: "Tarde", where: "YouTube", what: "Um vídeo curto de tema familiar com glossário e exercícios rápidos gerados no hub.", href: "/hub" },
-  { id: "nb-night", minutes: 10, when: "Noite", where: "NotebookLM", what: "Consolide as frases, resumos e anotações do dia e feche a ofensiva.", href: "/hub?source=NOTEBOOKLM" },
+  { id: "srs", minutes: 7, when: "Manhã", where: "Flashcards", what: "Revise os cartões do dia. Errou? Ele volta em 10 minutos.", href: "/flashcards" },
+  { id: "lesson", minutes: 8, when: "Intervalo", where: "Curso", what: "Uma lição curta: vocabulário, diálogo, exercícios e fala.", href: "/curso" },
+  { id: "talk", minutes: 8, when: "Tarde", where: "Tutor de IA", what: "Converse por texto ou voz. O tutor corrige e explica cada erro.", href: "/conversar" },
+  { id: "listen", minutes: 7, when: "Noite", where: "Vídeos e pronúncia", what: "Assista a uma cena de conversação e repita as falas em voz alta.", href: "/videos" },
+] as const;
+
+/** What each of the three reference schools offers, and where it lives in Fluently. */
+export const COMBO = [
+  {
+    school: "Cultura Inglesa",
+    color: "#e11d48",
+    items: [
+      { what: "Aulas interativas por unidade, com metodologia comunicativa", where: "/curso", label: "Curso" },
+      { what: "Plataforma digital gamificada (XP, ofensiva, conquistas)", where: "/perfil", label: "Perfil" },
+      { what: "Preparação para certificações internacionais", where: "/simulados", label: "Simulados" },
+      { what: "Atividades culturais e conteúdo autêntico", where: "/biblioteca", label: "Biblioteca" },
+    ],
+  },
+  {
+    school: "Open English",
+    color: "#2563eb",
+    items: [
+      { what: "Conversação ilimitada, 24h, em qualquer dispositivo", where: "/conversar", label: "Tutor de IA" },
+      { what: "Tutora de IA que corrige e explica", where: "/conversar", label: "Tutor de IA" },
+      { what: "8 níveis com exercícios interativos", where: "/trilha", label: "Trilha" },
+      { what: "Aulas em vídeo com situações reais", where: "/videos", label: "Vídeos" },
+    ],
+  },
+  {
+    school: "Fluency Academy",
+    color: "#7c3aed",
+    items: [
+      { what: "8 idiomas na mesma assinatura", where: "/idiomas", label: "Idiomas" },
+      { what: "Sistema de memorização personalizado (repetição espaçada)", where: "/flashcards", label: "Flashcards" },
+      { what: "Falar desde o primeiro dia", where: "/praticar/speaking", label: "Speaking" },
+      { what: "Inglês para carreira: reuniões, entrevistas, e-mails", where: "/conversar", label: "Cenários de trabalho" },
+    ],
+  },
 ] as const;

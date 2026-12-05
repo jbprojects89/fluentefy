@@ -12,7 +12,7 @@ const GRADES: { g: Grade; label: string; tone: string }[] = [
   { g: 3, label: "Fácil", tone: "text-good" },
 ];
 
-export function Flashcards({ s }: { s: LearnerState }) {
+export function Flashcards({ s, reverse = false }: { s: LearnerState; reverse?: boolean }) {
   // Snapshot the queue when the session starts so cards don't jump while grading.
   const [now] = useState(() => Date.now());
   const queue = useMemo(() => dueCards(s.cards, s.reviewLog, now).map((c) => c.id), [s.cards, s.reviewLog, now]);
@@ -32,7 +32,7 @@ export function Flashcards({ s }: { s: LearnerState }) {
   return (
     <section id="revisao" className="card scroll-mt-20" aria-labelledby="srs">
       <div className="flex items-baseline justify-between">
-        <h2 id="srs" className="font-semibold">Revisão espaçada</h2>
+        <h2 id="srs" className="font-semibold">{reverse ? "Reverso: português → idioma" : "Revisão espaçada"}</h2>
         <span className="text-sm text-muted">{remaining.length} hoje · {s.cards.length} no baralho</span>
       </div>
       <p className={`mt-1 text-xs ${ret.rate !== null && ret.rate < TARGET_RETENTION ? "text-bad" : "text-muted"}`}>
@@ -43,7 +43,7 @@ export function Flashcards({ s }: { s: LearnerState }) {
       {!card ? (
         <div className="mt-6 rounded-xl border border-dashed border-line p-8 text-center">
           <p className="font-medium">Tudo revisado por hoje ✓</p>
-          <p className="mt-1 text-sm text-muted">Novos cartões entram pelo WhatsApp, pelo hub e pelas correções do tutor.</p>
+          <p className="mt-1 text-sm text-muted">Novos cartões entram pelas lições, pelo hub e pelas correções do tutor. Enquanto isso, treine nos outros modos.</p>
         </div>
       ) : (
         <div className="mt-5">
@@ -52,12 +52,12 @@ export function Flashcards({ s }: { s: LearnerState }) {
             className="flex min-h-44 w-full flex-col items-center justify-center rounded-xl border border-line bg-bg p-6 text-center"
             aria-label={flipped ? "Ocultar resposta" : "Mostrar resposta"}
           >
-            <span lang="en" className="text-xl font-semibold">{card.front}</span>
-            {card.ipa && <span className="mt-1 text-sm text-muted">{card.ipa}</span>}
+            <span lang={reverse ? undefined : s.lang} className="text-xl font-semibold">{reverse ? card.back : card.front}</span>
+            {card.ipa && !reverse && <span className="mt-1 text-sm text-muted">{card.ipa}</span>}
             {flipped ? (
               <>
-                <span className="mt-4 text-lg text-accent">{card.back}</span>
-                {card.example && <span lang="en" className="mt-2 text-sm text-muted">“{card.example}”</span>}
+                <span lang={reverse ? s.lang : undefined} className="mt-4 text-lg text-accent">{reverse ? card.front : card.back}</span>
+                {card.example && <span lang={s.lang} className="mt-2 text-sm text-muted">“{card.example}”</span>}
               </>
             ) : (
               <span className="mt-4 text-sm text-muted">Tente lembrar · toque para ver</span>

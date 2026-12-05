@@ -4,7 +4,7 @@ export function ThemeToggle() {
   function toggle() {
     const dark = !document.documentElement.classList.contains("dark");
     document.documentElement.classList.toggle("dark", dark);
-    localStorage.setItem("fluente.theme", dark ? "dark" : "light");
+    localStorage.setItem("fluently.theme", dark ? "dark" : "light");
   }
   return (
     <button onClick={toggle} aria-label="Alternar tema claro e escuro" className="rounded-full border border-line p-2 text-muted hover:text-ink">
@@ -16,4 +16,4 @@ export function ThemeToggle() {
 }
 
 /** Inline script: applies the saved or system theme before paint. */
-export const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem('fluente.theme');var d=t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches;if(d)document.documentElement.classList.add('dark')}catch(e){}})()`;
+export const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem('fluently.theme');var d=t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches;if(d)document.documentElement.classList.add('dark')}catch(e){}})()`;

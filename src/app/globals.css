@@ -13,6 +13,8 @@
   --color-accent-ink: var(--accent-ink);
   --color-good: var(--good);
   --color-bad: var(--bad);
+  --color-coral: var(--coral);
+  --color-soft: var(--soft);
 }
 
 :root {
@@ -21,10 +23,12 @@
   --ink: #0c0a09;
   --muted: #57534e;
   --line: #e7e5e4;
-  --accent: #3730a3;
+  --accent: #4f46e5;
   --accent-ink: #ffffff;
   --good: #047857;
   --bad: #b91c1c;
+  --coral: #e11d48;
+  --soft: #eef2ff;
   color-scheme: light;
 }
 
@@ -38,6 +42,8 @@
   --accent-ink: #0a0a0a;
   --good: #6ee7b7;
   --bad: #fca5a5;
+  --coral: #fda4af;
+  --soft: #1b1b2e;
   color-scheme: dark;
 }
 
@@ -66,5 +72,11 @@ body { -webkit-font-smoothing: antialiased; }
   .eyebrow { @apply text-xs font-semibold tracking-[0.14em] text-muted uppercase; }
   .input { @apply w-full rounded-xl border border-line bg-surface p-3 text-ink placeholder:text-muted focus:border-accent focus:outline-none; }
   .bar { @apply h-1.5 w-full overflow-hidden rounded-full bg-line; }
+  .chip { @apply inline-flex shrink-0 items-center gap-1 rounded-full border border-line px-3 py-1 text-xs text-muted transition hover:text-ink; }
+  .chip-on { @apply border-accent bg-accent text-accent-ink hover:text-accent-ink; }
+  .tile { @apply rounded-2xl border border-line bg-surface p-4 transition hover:-translate-y-0.5 hover:border-accent hover:shadow-sm; }
+  .h1 { @apply text-2xl font-black tracking-tight sm:text-3xl; }
+  .brand-grad { background-image: linear-gradient(135deg, #6366f1 0%, #5b3fe4 55%, #7c3aed 100%); }
+  .text-grad { background-image: linear-gradient(90deg, #6366f1, #f43f5e); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .bar > span { @apply block h-full rounded-full bg-accent transition-[width] duration-500; }
 }

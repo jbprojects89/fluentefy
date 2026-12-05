@@ -1,0 +1,146 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { RequireStart } from "@/components/learn/Onboarding";
+import { Milestones } from "@/components/learn/Milestones";
+import { FinalExam } from "@/components/learn/FinalExam";
+import { SkillBars } from "@/components/learn/SkillBars";
+import { DAILY_PLAN } from "@/lib/learn/methods";
+import { CEFR_LABEL, MODULE_BY_LEVEL } from "@/lib/curriculum";
+import { togglePlanBlock, usePrefs, today, type LearnerState } from "@/lib/learn/store";
+import { dueCards } from "@/lib/learn/srs";
+import { LANG_BY_CODE, THEMES, units } from "@/lib/content";
+
+export default function Home() {
+  return <RequireStart>{(s) => <Dashboard s={s} />}</RequireStart>;
+}
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
+}
+
+function Dashboard({ s }: { s: LearnerState }) {
+  const prefs = usePrefs();
+  const [exam, setExam] = useState(false);
+  const [now] = useState(() => Date.now());
+  const lang = LANG_BY_CODE[s.lang];
+  const mod = MODULE_BY_LEVEL[s.level];
+  const due = dueCards(s.cards, s.reviewLog, now).length;
+  const xpToday = prefs?.xpByDay[today()] ?? 0;
+  const goal = prefs?.dailyGoalXp ?? 50;
+  const minutesDone = DAILY_PLAN.filter((b) => s.plan.done.includes(b.id)).reduce((a, b) => a + b.minutes, 0);
+  const nextUnit = units(s.lang).find((u) => !s.lessonsDone.includes(`${s.lang}-${u.theme}`)) ?? units(s.lang)[0];
+  const theme = THEMES.find((t) => t.id === nextUnit.theme)!;
+
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(now);
+    d.setDate(d.getDate() - (6 - i));
+    const key = today(d);
+    return { key, label: d.toLocaleDateString("pt-BR", { weekday: "narrow" }), xp: prefs?.xpByDay[key] ?? 0 };
+  });
+  const maxXp = Math.max(goal, ...week.map((w) => w.xp));
+
+  return (
+    <main className="mx-auto w-full max-w-6xl px-4 py-6 lg:px-8 lg:py-10">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="eyebrow">{lang.flag} {lang.name} · {CEFR_LABEL[s.level]} · {mod.name}</p>
+          <h1 className="h1 mt-2">{greeting()}! Vamos aos 30 minutos de hoje.</h1>
+        </div>
+        <Link href="/idiomas" className="btn-ghost text-sm">+ outro idioma</Link>
+      </header>
+
+      {/* KPIs */}
+      <section className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Resumo">
+        <Kpi label="Meta de XP hoje" value={`${xpToday}/${goal}`} pct={(xpToday / goal) * 100} />
+        <Kpi label="Ofensiva" value={`🔥 ${s.streak} ${s.streak === 1 ? "dia" : "dias"}`} sub={`recorde ${s.longestStreak}`} />
+        <Kpi label="Cartões para hoje" value={String(due)} sub={`${s.cards.length} no baralho`} href="/flashcards" />
+        <Kpi label="Plano de hoje" value={`${minutesDone}/30 min`} pct={(minutesDone / 30) * 100} />
+      </section>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-[1.5fr_1fr]">
+        <div className="space-y-6">
+          {/* Continue */}
+          <Link href={`/curso/${nextUnit.theme}`} className="brand-grad block rounded-3xl p-6 text-white shadow-lg shadow-indigo-500/20 transition hover:opacity-95">
+            <p className="text-xs font-semibold tracking-widest uppercase opacity-80">Continuar o curso</p>
+            <p className="mt-2 text-2xl font-black">{theme.icon} {theme.label}</p>
+            <p className="mt-1 text-sm opacity-90">{nextUnit.phrases.length} expressões · diálogo · exercícios · fala · escrita</p>
+            <span className="mt-4 inline-flex rounded-xl bg-white px-4 py-2 text-sm font-semibold text-indigo-700">Começar lição →</span>
+          </Link>
+
+          {/* Daily plan */}
+          <section aria-labelledby="plano">
+            <h2 id="plano" className="font-semibold">Plano de 30 minutos</h2>
+            <ol className="mt-3 grid gap-3 sm:grid-cols-2">
+              {DAILY_PLAN.map((b) => {
+                const done = s.plan.done.includes(b.id);
+                return (
+                  <li key={b.id} className={`card flex flex-col p-4 ${done ? "border-good/60" : ""}`}>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-semibold">{b.when} · {b.minutes} min · {b.where}</span>
+                      <button onClick={() => togglePlanBlock(b.id)} aria-pressed={done} aria-label={done ? `Desmarcar ${b.where}` : `Marcar ${b.where} como feito`}
+                        className={`grid h-6 w-6 place-items-center rounded-full border text-xs ${done ? "border-good bg-good text-bg" : "border-line"}`}>{done ? "✓" : ""}</button>
+                    </div>
+                    <p className="mt-2 flex-1 text-sm text-muted">{b.what}</p>
+                    <Link href={b.href} className="mt-3 text-sm font-medium text-accent">Abrir →</Link>
+                  </li>
+                );
+              })}
+            </ol>
+            <p className="mt-3 text-sm text-muted">Dia corrido? 5 minutos de flashcards ou uma mensagem para o tutor já mantêm a ofensiva.</p>
+          </section>
+
+          <SkillBars s={s} />
+        </div>
+
+        <div className="space-y-6">
+          <section className="card" aria-labelledby="semana">
+            <h2 id="semana" className="font-semibold">XP da semana</h2>
+            <div className="mt-4 flex h-28 items-end gap-2">
+              {week.map((w) => (
+                <div key={w.key} className="flex flex-1 flex-col items-center gap-1">
+                  <div className="flex w-full flex-1 items-end">
+                    <div className={`w-full rounded-md ${w.xp >= goal ? "bg-accent" : "bg-accent/40"}`} style={{ height: `${Math.max(4, (w.xp / maxXp) * 100)}%` }} title={`${w.xp} XP`} />
+                  </div>
+                  <span className="text-[11px] text-muted">{w.label}</span>
+                </div>
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-muted">Total no {lang.name.toLowerCase()}: {s.xp.toLocaleString("pt-BR")} XP</p>
+          </section>
+          <Milestones s={s} onExam={() => setExam(true)} />
+          <section className="card">
+            <h2 className="font-semibold">Atividade</h2>
+            {s.events.length === 0 ? (
+              <p className="mt-2 text-sm text-muted">Nada ainda. Faça a primeira lição ou mande uma mensagem ao tutor.</p>
+            ) : (
+              <ul className="mt-2 space-y-1.5 text-sm">
+                {s.events.slice(0, 6).map((e) => (
+                  <li key={e.at} className="flex justify-between gap-2">
+                    <span>{e.text}</span>
+                    <time className="shrink-0 text-muted">{new Date(e.at).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}</time>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      </div>
+      {exam && <FinalExam s={s} onClose={() => setExam(false)} />}
+    </main>
+  );
+}
+
+function Kpi({ label, value, sub, pct, href }: { label: string; value: string; sub?: string; pct?: number; href?: string }) {
+  const body = (
+    <>
+      <p className="text-xs text-muted">{label}</p>
+      <p className="mt-1 text-xl font-black">{value}</p>
+      {pct !== undefined && <div className="bar mt-2"><span style={{ width: `${Math.min(100, pct)}%` }} /></div>}
+      {sub && <p className="mt-1 text-xs text-muted">{sub}</p>}
+    </>
+  );
+  return href ? <Link href={href} className="tile">{body}</Link> : <div className="card p-4">{body}</div>;
+}

@@ -3,7 +3,7 @@ import { Parallax } from "@/components/Parallax";
 import { CURRICULUM, CEFR_LABEL } from "@/lib/curriculum";
 import { LevelStatusBadge } from "@/components/learn/LevelStatusBadge";
 
-export const metadata: Metadata = { title: "Trilha CEFR · Fluente" };
+export const metadata: Metadata = { title: "Trilha CEFR" };
 
 export default function Trilha() {
   return (

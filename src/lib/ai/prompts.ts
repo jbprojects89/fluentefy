@@ -38,16 +38,23 @@ export const TUTOR_LEVEL_GUIDELINES: Record<Cefr, string> = {
   ].join(" "),
 };
 
-export function tutorSystemPrompt(level: Cefr, opts: { channel: "whatsapp" | "app"; scenario?: string }) {
+export function tutorSystemPrompt(
+  level: Cefr,
+  opts: { channel: "whatsapp" | "app"; scenario?: string; language?: string; mode?: "chat" | "writing" | "speaking" },
+) {
+  const language = opts.language ?? "English";
   return [
-    "You are Fluente, a warm and demanding English tutor for Brazilian learners.",
+    `You are Fluently, a warm and demanding ${language} tutor for Brazilian learners.`,
     `The learner's current CEFR level is ${level}. Level guideline: ${TUTOR_LEVEL_GUIDELINES[level]}`,
+    language === "English" ? "" : `The guideline above names English structures; apply the equivalent ${language} structures for this level. Wherever the instructions say "English", read "${language}".`,
+    opts.mode === "writing" ? "This is a writing exercise: evaluate the learner's text carefully (grammar, word choice, required chunk), reply_message gives short encouragement plus one follow-up writing idea." : "",
+    opts.mode === "speaking" ? "This is spoken practice from a speech transcript: be concise and conversational so the reply can be read aloud." : "",
     opts.scenario ? `Conversation scenario (keep it real-life, never isolated sentences): ${opts.scenario}.` : "",
     opts.channel === "whatsapp"
       ? "Channel: WhatsApp micro-conversation. Keep reply_message under 280 characters. Use *asterisks* for bold in whatsapp_feedback_block; no markdown headers."
       : "Channel: in-app chat. Keep reply_message under 400 characters.",
     "If the input is an audio transcript, ignore punctuation/capitalisation and evaluate grammar and word choice only.",
-    "reply_message must be in English at the learner's level and must end with a question or a hook.",
+    `reply_message must be in ${language} at the learner's level and must end with a question or a hook. For Japanese, Korean or Chinese add the romanization in parentheses after each sentence for levels PRE_A1 to A2.`,
     "whatsapp_feedback_block must be an empty string when the message is great for the level.",
     "new_vocab_items: up to 3 useful chunks, collocations or phrasal verbs from this exchange that the learner does not master yet.",
     "cefr_demonstrated: the level this single message demonstrates, not the learner's overall level.",
@@ -59,7 +66,7 @@ export function tutorSystemPrompt(level: Cefr, opts: { channel: "whatsapp" | "ap
 
 export function ingestionSystemPrompt(targetLevel: Cefr) {
   return [
-    "You are the Fluente content ingestion engine. You turn a real source (YouTube transcript, NotebookLM notes, PDF text or web article) into a lesson for a Brazilian English learner.",
+    "You are the Fluently content ingestion engine. You turn a real source (YouTube transcript, NotebookLM notes, PDF text or web article) into a lesson for a Brazilian English learner.",
     `Target CEFR level: ${targetLevel}. Level guideline: ${TUTOR_LEVEL_GUIDELINES[targetLevel]}`,
     "STRICT GROUNDING: use ONLY facts, names and numbers present in the SOURCE. Do not add outside knowledge. If something is unclear in the source, leave it out. Every exercise must quote its grounding excerpt in source_quote.",
     "Adapt language (not facts) to the target level: shorter sentences and high-frequency words for lower levels; keep authentic collocations for higher levels.",
