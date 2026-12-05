@@ -153,7 +153,7 @@ Ritmo do debate: `slow` (Pré-A1/A1), `moderate` (A2/B1), `natural` (B2/C1), `fa
 
 ## 5. Banco de dados (Supabase / PostgreSQL)
 
-Arquivo: `supabase/migrations/20261205000000_platform.sql` (idempotente, pode rodar mais de uma vez). Teste: `supabase/tests/rpc.test.mjs` (Postgres em memória via PGlite).
+Arquivo: `supabase/migrations/20261205000000_platform.sql` (idempotente, pode rodar mais de uma vez). Teste: `supabase/tests/rpc.check.mjs` (Postgres em memória via PGlite).
 
 - **ENUMs:** `cefr_level` (PRE_A1…C2), `skill_domain`, `source_type`, `message_direction`, `media_kind`.
 - **`set_updated_at()`** com trigger em todas as tabelas que têm `updated_at`.

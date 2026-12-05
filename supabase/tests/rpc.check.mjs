@@ -1,4 +1,4 @@
-// Run: npm i --no-save @electric-sql/pglite && node supabase/tests/rpc.test.mjs
+// Run: npm i --no-save @electric-sql/pglite && node supabase/tests/rpc.check.mjs
 import { PGlite } from "@electric-sql/pglite";
 process.on("unhandledRejection", e => { console.log("ERR:", e.message, "| where:", e.where, "| pos:", e.position); process.exit(1); });
 import fs from "node:fs";
