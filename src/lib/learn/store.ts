@@ -3,14 +3,15 @@
 /**
  * Learner state persisted in localStorage, one profile per language plus a
  * small global preferences record. The per-language shape mirrors the Supabase
- * tables (users, user_cefr_progress, flashcards, whatsapp_messages) so a sync
- * layer can push it later; recordInteraction() follows the exact rules of the
+ * tables (users, user_cefr_progress, flashcards, whatsapp_messages); every
+ * write is reported to src/lib/sync so a signed-in account syncs it. recordInteraction() follows the exact rules of the
  * SQL function process_whatsapp_progress.
  */
 import { useSyncExternalStore } from "react";
 import { CEFR, MODULE_BY_LEVEL, ewma, nextLevel, readyForFinalExam, type Cefr } from "@/lib/curriculum";
 import { pack, type LangCode } from "@/lib/content";
 import { STARTER_DECK } from "./content";
+import { markChanged } from "@/lib/sync/local";
 import { isActiveWord, newCard, review, intervalModifier, retention, type Card, type Grade, type ReviewLog } from "./srs";
 
 export type LevelStatus = "LOCKED" | "IN_PROGRESS" | "EXAM_READY" | "PASSED";
@@ -153,9 +154,17 @@ function read<T>(key: string): T | null {
 function write(key: string, value: unknown) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
+    markChanged(key);
   } catch {
     /* quota or private mode: keep in memory */
   }
+}
+
+/** Drops the in-memory copies after the sync engine rewrote localStorage. */
+export function reloadFromStorage() {
+  prefs = null;
+  states.clear();
+  listeners.forEach((l) => l());
 }
 
 function loadPrefs(): Prefs {
