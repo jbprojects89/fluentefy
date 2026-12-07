@@ -1,4 +1,5 @@
 import { getSupabase } from "@/lib/supabase";
+import { markChanged } from "@/lib/sync/local";
 import type { Lang, PlacementResult, Response } from "./types";
 
 const KEY = (lang: Lang) => `fluente.placement.${lang}`;
@@ -15,6 +16,7 @@ export function loadLocal(lang: Lang): PlacementResult | null {
 /** Saves on the device, and in Supabase when configured. Returns where it was saved. */
 export async function saveResult(result: PlacementResult, responses: Response[]): Promise<"cloud" | "local"> {
   localStorage.setItem(KEY(result.lang), JSON.stringify(result));
+  markChanged(KEY(result.lang));
   const supabase = getSupabase();
   if (!supabase) return "local";
   try {

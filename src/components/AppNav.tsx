@@ -8,6 +8,7 @@ import { Logo, LogoMark } from "./Logo";
 import { setLanguage, useLearner, usePrefs, today } from "@/lib/learn/store";
 import { setSpeechLang } from "@/lib/learn/speech";
 import { CEFR_LABEL } from "@/lib/curriculum";
+import { useSync } from "@/lib/sync/engine";
 import { LANGS, LANG_BY_CODE } from "@/lib/content/languages";
 
 type Item = { href: string; label: string; icon: string };
@@ -26,6 +27,7 @@ const I = {
   user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-8 9a8 8 0 0 1 16 0",
   more: "M5 12h.01M12 12h.01M19 12h.01",
   test: "M12 3a9 9 0 1 0 9 9M12 7v5l3 3",
+  cloud: "M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 9.5 4.25 4.25 0 0 0 7 18z",
 };
 
 export const NAV: { group: string; items: Item[] }[] = [
@@ -46,7 +48,10 @@ export const NAV: { group: string; items: Item[] }[] = [
     { href: "/trilha", label: "Trilha CEFR", icon: I.trail },
     { href: "/avaliacao", label: "Teste de nível", icon: I.test },
   ] },
-  { group: "Você", items: [{ href: "/perfil", label: "Perfil e progresso", icon: I.user }] },
+  { group: "Você", items: [
+    { href: "/perfil", label: "Perfil e progresso", icon: I.user },
+    { href: "/conta", label: "Conta e sincronização", icon: I.cloud },
+  ] },
 ];
 
 const TABS: Item[] = [
@@ -99,6 +104,27 @@ function LangPicker({ compact = false }: { compact?: boolean }) {
         </>
       )}
     </div>
+  );
+}
+
+const SYNC_LOOK: Record<string, { dot: string; label: string }> = {
+  "signed-out": { dot: "bg-line", label: "Entre para sincronizar celular e web" },
+  syncing: { dot: "bg-amber-400 animate-pulse", label: "Sincronizando" },
+  synced: { dot: "bg-emerald-500", label: "Sincronizado" },
+  offline: { dot: "bg-amber-400", label: "Sem internet: sincroniza ao voltar" },
+  error: { dot: "bg-rose-500", label: "Erro ao sincronizar" },
+};
+
+/** Cloud icon with a status dot; links to the account page. Hidden when sync is not set up. */
+function SyncBadge() {
+  const sync = useSync();
+  const look = SYNC_LOOK[sync.status];
+  if (!look) return null;
+  return (
+    <Link href="/conta" title={look.label} aria-label={look.label} className="relative grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-bg hover:text-ink">
+      <Icon d={I.cloud} size={18} />
+      <span className={`absolute bottom-1 right-1 h-2 w-2 rounded-full ring-2 ring-bg ${look.dot}`} />
+    </Link>
   );
 }
 
@@ -175,7 +201,7 @@ export function AppNav() {
         </nav>
         <div className="flex items-center justify-between border-t border-line px-5 py-3">
           <Stats />
-          <ThemeToggle />
+          <div className="flex items-center gap-1"><SyncBadge /><ThemeToggle /></div>
         </div>
       </aside>
 
@@ -188,6 +214,7 @@ export function AppNav() {
           </Link>
           <div className="flex items-center gap-2">
             <Stats />
+            <SyncBadge />
             <LangPicker compact />
           </div>
         </div>

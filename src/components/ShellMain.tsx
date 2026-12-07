@@ -2,11 +2,13 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
+import { startSync } from "@/lib/sync/engine";
 
-/** Offsets the page for the desktop sidebar and the mobile tab bar; registers the offline service worker. */
+/** Offsets the page for the desktop sidebar and the mobile tab bar; registers the offline service worker and starts account sync. */
 export function ShellMain({ children }: { children: React.ReactNode }) {
   const landing = usePathname() === "/";
   useEffect(() => {
+    startSync();
     if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
