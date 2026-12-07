@@ -14,7 +14,7 @@ import { reloadFromStorage } from "@/lib/learn/store";
 import { isSyncedKey, localDocs, onLocalChange, readMeta, writeMeta } from "./local";
 import { mergeDoc } from "./merge";
 
-export type SyncStatus = "off" | "signed-out" | "syncing" | "synced" | "offline" | "error";
+export type SyncStatus = "checking" | "off" | "signed-out" | "syncing" | "synced" | "offline" | "error";
 export interface SyncState {
   status: SyncStatus;
   email: string | null;
@@ -25,7 +25,8 @@ export interface SyncState {
 const SYNCED_KEY = "fluently-sync.synced.v1"; // key -> changed_at agreed at the last sync
 const TABLE = "sync_docs";
 
-let state: SyncState = { status: "off", email: null, lastSyncAt: null };
+/** "checking" until the saved session has been read; "off" when this site has no accounts. */
+let state: SyncState = { status: "checking", email: null, lastSyncAt: null };
 const listeners = new Set<() => void>();
 function set(patch: Partial<SyncState>) {
   state = { ...state, ...patch };
@@ -132,7 +133,6 @@ export function startSync() {
   started = true;
   const sb = getSupabase();
   if (!sb) return set({ status: "off" });
-  set({ status: "signed-out" });
 
   const apply = (s: Session | null) => {
     const real = realUser(s);

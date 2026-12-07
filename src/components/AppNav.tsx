@@ -147,6 +147,9 @@ export function AppNav() {
   const prefs = usePrefs();
   const [more, setMore] = useState(false);
   const landing = path === "/";
+  const signInScreen = path === "/entrar" || path.startsWith("/entrar/");
+  const sync = useSync();
+  const gated = !landing && !signInScreen && (sync.status === "checking" || sync.status === "signed-out");
 
   useEffect(() => {
     if (prefs) {
@@ -157,6 +160,8 @@ export function AppNav() {
 
   const active = (href: string) => path === href || path.startsWith(href + "/");
 
+  if (signInScreen || gated) return null;
+
   if (landing) {
     return (
       <header className="sticky top-0 z-30 border-b border-line bg-bg/85 backdrop-blur">
@@ -164,7 +169,8 @@ export function AppNav() {
           <Link href="/" aria-label="Fluently, página inicial"><Logo /></Link>
           <div className="flex items-center gap-2">
             <ThemeToggle />
-            <Link href="/inicio" className="btn-primary px-4 py-2 text-sm">Entrar no app</Link>
+            <Link href="/entrar" className="btn-ghost hidden px-4 py-2 text-sm sm:inline-flex">Entrar</Link>
+            <Link href="/entrar?modo=criar" className="btn-primary px-4 py-2 text-sm">Criar conta</Link>
           </div>
         </div>
       </header>

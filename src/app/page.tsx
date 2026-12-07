@@ -36,7 +36,7 @@ export default function Landing() {
             Curso, flashcards, tutor de IA que corrige você, vídeos de conversação, pronúncia e simulados de certificação. Tudo num app só, em 30 minutos por dia.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/inicio" className="btn-primary">Começar agora, grátis</Link>
+            <Link href="/entrar?modo=criar" className="btn-primary">Começar agora, grátis</Link>
             <Link href="/avaliacao" className="btn-ghost">Descobrir meu nível</Link>
           </div>
           <ul className="mt-8 flex flex-wrap gap-2" aria-label="Idiomas">
@@ -147,7 +147,7 @@ export default function Landing() {
               <p className="text-2xl font-black">Pronto para virar poliglota?</p>
               <p className="mt-1 opacity-90">Escolha um idioma e faça sua primeira lição em 8 minutos.</p>
             </div>
-            <Link href="/inicio" className="rounded-xl bg-white px-5 py-3 font-semibold text-indigo-700">Começar agora</Link>
+            <Link href="/entrar?modo=criar" className="rounded-xl bg-white px-5 py-3 font-semibold text-indigo-700">Começar agora</Link>
           </div>
         </div>
       </section>
