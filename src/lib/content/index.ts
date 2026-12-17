@@ -8,12 +8,26 @@ import { ja } from "./packs/ja";
 import { ko } from "./packs/ko";
 import { zh } from "./packs/zh";
 import { LANG_BY_CODE } from "./languages";
-import type { LangCode, LangPack, Phrase, ThemeId } from "./types";
+import type { Dialogue, LangCode, LangPack, Phrase, ThemeId } from "./types";
+import { EN_SCENES, ES_SCENES, FR_SCENES, IT_SCENES, DE_SCENES } from "./scenes/latin";
+import { JA_SCENES, KO_SCENES, ZH_SCENES } from "./scenes/cjk";
 
 export * from "./types";
 export { LANGS, LANG_BY_CODE, EXAM_BY_LEVEL } from "./languages";
 
-export const PACKS: Record<LangCode, LangPack> = { en, es, fr, it, de, ja, ko, zh };
+/** Adds the scenes that complete every unit (see ./scenes) to a language pack. */
+const withScenes = (p: LangPack, extra: Dialogue[]): LangPack => ({ ...p, dialogues: [...p.dialogues, ...extra] });
+
+export const PACKS: Record<LangCode, LangPack> = {
+  en: withScenes(en, EN_SCENES),
+  es: withScenes(es, ES_SCENES),
+  fr: withScenes(fr, FR_SCENES),
+  it: withScenes(it, IT_SCENES),
+  de: withScenes(de, DE_SCENES),
+  ja: withScenes(ja, JA_SCENES),
+  ko: withScenes(ko, KO_SCENES),
+  zh: withScenes(zh, ZH_SCENES),
+};
 
 export const pack = (code: LangCode): LangPack => PACKS[code];
 

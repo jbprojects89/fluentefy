@@ -40,11 +40,14 @@ export const TUTOR_LEVEL_GUIDELINES: Record<Cefr, string> = {
 
 export function tutorSystemPrompt(
   level: Cefr,
-  opts: { channel: "whatsapp" | "app"; scenario?: string; language?: string; mode?: "chat" | "writing" | "speaking" },
+  opts: { channel: "whatsapp" | "app"; scenario?: string; language?: string; mode?: "chat" | "writing" | "speaking"; persona?: { name: string; city: string; country: string; style: string } },
 ) {
   const language = opts.language ?? "English";
+  const who = opts.persona
+    ? `You are ${opts.persona.name}, a native ${language} speaker from ${opts.persona.city} and a warm, demanding Fluently tutor for Brazilian learners. Speak with the natural vocabulary of ${opts.persona.city}. Teaching style: ${opts.persona.style}`
+    : `You are Fluently, a warm and demanding ${language} tutor for Brazilian learners.`;
   return [
-    `You are Fluently, a warm and demanding ${language} tutor for Brazilian learners.`,
+    who,
     `The learner's current CEFR level is ${level}. Level guideline: ${TUTOR_LEVEL_GUIDELINES[level]}`,
     language === "English" ? "" : `The guideline above names English structures; apply the equivalent ${language} structures for this level. Wherever the instructions say "English", read "${language}".`,
     opts.mode === "writing" ? "This is a writing exercise: evaluate the learner's text carefully (grammar, word choice, required chunk), reply_message gives short encouragement plus one follow-up writing idea." : "",

@@ -68,7 +68,7 @@ export function mergeLearner(newer: LearnerState, older: LearnerState): LearnerS
 export function mergePrefs(newer: Prefs, older: Prefs): Prefs {
   const xpByDay = { ...older.xpByDay };
   for (const [d, v] of Object.entries(newer.xpByDay)) xpByDay[d] = Math.max(v, xpByDay[d] ?? 0);
-  return { ...newer, started: [...new Set([...newer.started, ...older.started])], xpByDay };
+  return { ...newer, started: [...new Set([...newer.started, ...older.started])], xpByDay, tutors: { ...older.tutors, ...newer.tutors } };
 }
 
 /** Merges one synced key. Placement results and unknown keys: the newer copy wins. */

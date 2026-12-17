@@ -2,7 +2,11 @@
 
 import { useState } from "react";
 import { normalize, type Question } from "@/lib/content";
-import { speak } from "@/lib/learn/speech";
+import { stopSpeaking } from "@/lib/learn/speech";
+import { useTutor } from "@/lib/learn/store";
+import { pick, tutorFor } from "@/lib/tutors";
+import type { LangCode } from "@/lib/content";
+import { TutorAvatar, TutorBubble, tutorSay } from "@/components/tutor/Tutor";
 
 export interface QuizResult {
   correct: number;
@@ -18,28 +22,39 @@ export function Quiz({
   lang,
   title,
   showContext = true,
+  coach = true,
 }: {
   questions: Question[];
   onDone: (r: QuizResult) => void;
   lang: string;
   title?: string;
   showContext?: boolean;
+  /** Show the tutor reacting to each answer (off in exams). */
+  coach?: boolean;
 }) {
+  const chosen = useTutor();
+  const tutor = chosen.lang === lang ? chosen : tutorFor(lang as LangCode);
+  const speak = (text: string, o: { rate?: number } = {}) => tutorSay(tutor, text, o);
   const [idx, setIdx] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const [typed, setTyped] = useState("");
   const [order, setOrder] = useState<number[]>([]);
   const [checked, setChecked] = useState<null | boolean>(null);
   const [log, setLog] = useState<{ skill: string; ok: boolean }[]>([]);
+  const [line, setLine] = useState("");
   const q = questions[idx];
 
   if (!q) {
     return <p className="text-sm text-muted">Sem questões para este filtro ainda.</p>;
   }
 
-  function check(ok: boolean) {
+  async function check(ok: boolean) {
     setChecked(ok);
-    if (q.audio && ok) speak(q.audio, { rate: 0.9 });
+    const said = ok ? pick(tutor.lines.right, idx) : pick(tutor.lines.wrong, idx);
+    setLine(said);
+    stopSpeaking();
+    if (coach) await speak(said);
+    if (q.audio) speak(q.audio, { rate: 0.9 });
   }
 
   function next() {
@@ -49,6 +64,7 @@ export function Quiz({
     setTyped("");
     setOrder([]);
     setChecked(null);
+    setLine("");
     if (idx + 1 < questions.length) setIdx(idx + 1);
     else {
       const correct = nextLog.filter((l) => l.ok).length;
@@ -80,6 +96,7 @@ export function Quiz({
       <div className="mt-5">
         {q.audio && (q.skill === "listening") ? (
           <div className="flex items-center gap-3">
+            {coach && <TutorAvatar tutor={tutor} size={56} />}
             <button className="btn-primary h-14 w-14 rounded-full p-0 text-xl" onClick={() => speak(q.audio!, { rate: 0.9 })} aria-label="Ouvir">▶</button>
             <button className="btn-ghost text-sm" onClick={() => speak(q.audio!, { rate: 0.6 })}>🐢 devagar</button>
             <p className="text-sm text-muted">{q.prompt}</p>
@@ -133,7 +150,18 @@ export function Quiz({
         </div>
       )}
 
-      {checked !== null && (
+      {checked !== null && coach && (
+        <div className="mt-4">
+          <TutorBubble tutor={tutor} mood={checked ? "cheer" : "concerned"} tone={checked ? "good" : "bad"} say={line || undefined}>
+            {!checked && <p>A resposta certa é <b lang={lang}>{answerText}</b>.</p>}
+            {q.kind === "choice" && q.explain && <p className="text-muted">{q.explain}</p>}
+            {checked && !(q.kind === "choice" && q.explain) && <p className="text-muted">Isso! Continue assim.</p>}
+          </TutorBubble>
+          <button className="btn-primary mt-3" onClick={next} autoFocus>{idx + 1 < questions.length ? "Próxima" : "Ver resultado"}</button>
+        </div>
+      )}
+
+      {checked !== null && !coach && (
         <div className={`mt-4 rounded-xl p-4 text-sm ${checked ? "bg-good/10" : "bg-bad/10"}`} role="status">
           <p className="font-semibold">{checked ? "✓ Isso!" : "✗ Quase."}</p>
           {!checked && <p className="mt-1">Resposta: <b lang={lang}>{answerText}</b></p>}

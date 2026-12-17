@@ -30,7 +30,7 @@ export function FinalExam({ s, onClose }: { s: LearnerState; onClose: () => void
           </div>
         ) : (
           <div className="mt-4">
-            <Quiz questions={questions} lang={s.lang} onDone={(r) => setResult({ score: r.pct, ...recordFinalExam(r.pct) })} />
+            <Quiz coach={false} questions={questions} lang={s.lang} onDone={(r) => setResult({ score: r.pct, ...recordFinalExam(r.pct) })} />
           </div>
         )}
       </div>

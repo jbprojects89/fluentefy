@@ -11,6 +11,7 @@ import { useSyncExternalStore } from "react";
 import { CEFR, MODULE_BY_LEVEL, ewma, nextLevel, readyForFinalExam, type Cefr } from "@/lib/curriculum";
 import { pack, type LangCode } from "@/lib/content";
 import { STARTER_DECK } from "./content";
+import { tutorFor, type Tutor } from "@/lib/tutors";
 import { markChanged } from "@/lib/sync/local";
 import { isActiveWord, newCard, review, intervalModifier, retention, type Card, type Grade, type ReviewLog } from "./srs";
 
@@ -77,6 +78,8 @@ export interface Prefs {
   started: LangCode[];
   dailyGoalXp: number;
   xpByDay: Record<string, number>;
+  /** Chosen tutor id per language (see src/lib/tutors.ts). */
+  tutors?: Partial<Record<LangCode, string>>;
 }
 
 const PREFS_KEY = "fluently.prefs.v1";
@@ -463,6 +466,18 @@ export function recordFinalExam(score: number): { passed: boolean; next: Cefr | 
 
 export function resetAll() {
   save(initialState(loadPrefs().lang));
+}
+
+export function setTutor(lang: LangCode, id: string) {
+  const p = loadPrefs();
+  savePrefs({ ...p, tutors: { ...p.tutors, [lang]: id } });
+}
+
+/** The tutor for the language being studied (falls back to the first one while loading). */
+export function useTutor(): Tutor {
+  const p = usePrefs();
+  const lang = p?.lang ?? "en";
+  return tutorFor(lang, p?.tutors?.[lang]);
 }
 
 export function setDailyGoal(xp: number) {

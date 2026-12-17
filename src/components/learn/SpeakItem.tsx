@@ -1,14 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { canRecognize, listenOnce, phraseMatch, speak } from "@/lib/learn/speech";
-import { recordInteraction, recordSkill } from "@/lib/learn/store";
+import { canRecognize, listenOnce, phraseMatch } from "@/lib/learn/speech";
+import { recordInteraction, recordSkill, useTutor } from "@/lib/learn/store";
+import { tutorFor } from "@/lib/tutors";
+import type { LangCode } from "@/lib/content";
+import { TutorAvatar, tutorSay } from "@/components/tutor/Tutor";
 
 /** Listen → record → compare. Scores word match (speaking) and recognizer confidence (pronunciation). */
 export function SpeakItem({ text, translation, lang, rom }: { text: string; translation?: string; lang: string; rom?: string }) {
   const [rec, setRec] = useState<null | { stop: () => void }>(null);
   const [res, setRes] = useState<null | { said: string; match: number; clarity: number }>(null);
   const [err, setErr] = useState<string | null>(null);
+  const chosen = useTutor();
+  const tutor = chosen.lang === lang ? chosen : tutorFor(lang as LangCode);
+  const speak = (t: string, o: { rate?: number } = {}) => tutorSay(tutor, t, o);
 
   async function go() {
     if (rec) return rec.stop();
@@ -24,6 +30,8 @@ export function SpeakItem({ text, translation, lang, rom }: { text: string; tran
       const match = phraseMatch(text, transcript);
       const clarity = Math.round((confidence || 0.7) * 100);
       setRes({ said: transcript, match, clarity });
+      if (match >= 85) tutorSay(tutor, tutor.lines.right[match % tutor.lines.right.length]);
+      else tutorSay(tutor, tutor.lines.almost).then(() => tutorSay(tutor, text, { rate: 0.8 }));
       recordSkill("speaking", match, 4);
       recordInteraction({ clarity, speakingSeconds: Math.min(seconds, 30) });
     } catch (e) {
@@ -35,7 +43,9 @@ export function SpeakItem({ text, translation, lang, rom }: { text: string; tran
   return (
     <div className="rounded-xl border border-line p-4">
       <div className="flex items-start gap-3">
-        <button className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-soft text-accent" onClick={() => speak(text, { rate: 0.85 })} aria-label="Ouvir">▶</button>
+        <button className="relative h-12 w-11 shrink-0 overflow-hidden rounded-full bg-soft" onClick={() => speak(text, { rate: 0.85 })} aria-label={`Ouvir ${tutor.name} falar`} title={`Ouvir ${tutor.name}`}>
+          <span className="absolute -left-1 top-0"><TutorAvatar tutor={tutor} mood={res ? (res.match >= 85 ? "happy" : "concerned") : rec ? "listening" : "idle"} size={50} /></span>
+        </button>
         <div className="min-w-0 flex-1">
           <p lang={lang} className="font-semibold">{text}</p>
           {rom && <p className="text-xs text-muted">{rom}</p>}
