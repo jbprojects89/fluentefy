@@ -1,6 +1,31 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
+
 let defaultLang = "en-US";
+
+/* ── who is talking right now (drives the animated characters' mouths) ── */
+let speaker: string | null = null;
+let pulse = 0;
+const talkListeners = new Set<() => void>();
+function setSpeaker(next: string | null) {
+  speaker = next;
+  talkListeners.forEach((l) => l());
+}
+function subscribeTalk(l: () => void) {
+  talkListeners.add(l);
+  return () => talkListeners.delete(l);
+}
+
+/** True while `owner` is speaking (or anyone, when owner is omitted). */
+export function useSpeaking(owner?: string): boolean {
+  return useSyncExternalStore(subscribeTalk, () => (owner ? speaker === owner : speaker !== null), () => false);
+}
+
+/** Increments on every word boundary while speaking, to bounce the mouth with the words. */
+export function useSpeechPulse(): number {
+  return useSyncExternalStore(subscribeTalk, () => pulse, () => 0);
+}
 
 /** The app shell keeps this in sync with the language being studied. */
 export function setSpeechLang(tag: string) {
@@ -15,32 +40,62 @@ export function canSpeak(): boolean {
   return typeof window !== "undefined" && "speechSynthesis" in window;
 }
 
-function pickVoice(lang: string, index: number): SpeechSynthesisVoice | undefined {
+const MALE = /\b(male|man|guy|david|mark|george|daniel|thomas|diego|jorge|pablo|juan|raul|paul|luca|cosimo|stefan|conrad|henri|claude|takumi|keita|ichiro|injoon|hyunsu|yunjie|yunxi|kangkang|liang|arthur|ryan|guy|christopher|eric|roger|alvaro|antonio|benjamin|diego)\b/i;
+const FEMALE = /\b(female|woman|aria|jenny|zira|samantha|karen|moira|tessa|serena|kate|susan|hazel|libby|sonia|monica|paulina|helena|laura|elvira|dalia|lucia|amelie|denise|julie|audrey|marie|elsa|isabella|alice|katja|anna|hedda|marlene|kyoko|nanami|haruka|ayumi|sayaka|yuna|sunhi|heami|xiaoxiao|huihui|yaoyao|tingting|meijia|ting-ting)\b/i;
+
+function pickVoice(lang: string, index: number, gender?: "f" | "m"): SpeechSynthesisVoice | undefined {
   const all = window.speechSynthesis.getVoices();
   const exact = all.filter((v) => v.lang.replace("_", "-").toLowerCase() === lang.toLowerCase());
   const prefix = all.filter((v) => v.lang.toLowerCase().startsWith(lang.slice(0, 2).toLowerCase()));
-  const list = exact.length ? exact : prefix;
+  let list = exact.length ? exact : prefix;
+  if (gender && list.length > 1) {
+    const re = gender === "m" ? MALE : FEMALE;
+    const matched = list.filter((v) => re.test(v.name));
+    if (matched.length) list = matched;
+  }
   return list.length ? list[index % list.length] : undefined;
 }
 
-export function speak(text: string, opts: { rate?: number; lang?: string; voiceIndex?: number; pitch?: number; onBoundary?: (charIndex: number) => void } = {}) {
+export interface SpeakOpts {
+  rate?: number;
+  lang?: string;
+  voiceIndex?: number;
+  pitch?: number;
+  gender?: "f" | "m";
+  /** Character id shown as talking while this plays. */
+  owner?: string;
+  onBoundary?: (charIndex: number) => void;
+}
+
+export function speak(text: string, opts: SpeakOpts = {}) {
   if (!canSpeak()) return Promise.resolve();
   return new Promise<void>((resolve) => {
     const u = new SpeechSynthesisUtterance(text);
     u.lang = opts.lang ?? defaultLang;
     u.rate = opts.rate ?? 0.95;
     u.pitch = opts.pitch ?? 1;
-    const v = pickVoice(u.lang, opts.voiceIndex ?? 0);
+    const v = pickVoice(u.lang, opts.voiceIndex ?? 0, opts.gender);
     if (v) u.voice = v;
-    if (opts.onBoundary) u.onboundary = (e) => opts.onBoundary?.(e.charIndex);
-    u.onend = () => resolve();
-    u.onerror = () => resolve();
+    const owner = opts.owner ?? "narrator";
+    u.onstart = () => setSpeaker(owner);
+    u.onboundary = (e) => {
+      pulse++;
+      talkListeners.forEach((l) => l());
+      opts.onBoundary?.(e.charIndex);
+    };
+    const end = () => {
+      if (speaker === owner) setSpeaker(null);
+      resolve();
+    };
+    u.onend = end;
+    u.onerror = end;
     window.speechSynthesis.speak(u);
   });
 }
 
 export function stopSpeaking() {
   if (typeof window !== "undefined") window.speechSynthesis?.cancel();
+  setSpeaker(null);
 }
 
 type Rec = {

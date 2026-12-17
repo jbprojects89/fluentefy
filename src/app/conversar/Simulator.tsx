@@ -3,16 +3,19 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { RequireStart } from "@/components/learn/Onboarding";
-import { LogoMark } from "@/components/Logo";
-import { addChat, clearChat, recordInteraction, type ChatMessage, type LearnerState } from "@/lib/learn/store";
+import Link from "next/link";
+import { addChat, clearChat, recordInteraction, useTutor, type ChatMessage, type LearnerState } from "@/lib/learn/store";
 import { DAILY_PILL } from "@/lib/learn/content";
-import { OPENERS, SCENARIOS } from "@/lib/learn/scenarios";
-import { canRecognize, listenOnce, speak, stopSpeaking } from "@/lib/learn/speech";
+import { SCENARIOS } from "@/lib/learn/scenarios";
+import { canRecognize, listenOnce, stopSpeaking } from "@/lib/learn/speech";
+import { TutorAvatar, tutorSay } from "@/components/tutor/Tutor";
+import type { Mood } from "@/components/tutor/Character";
 import { CEFR_LABEL } from "@/lib/curriculum";
 import { LANG_BY_CODE } from "@/lib/content/languages";
 import type { TutorReply } from "@/lib/ai/contracts";
 
 const uid = () => Math.random().toString(36).slice(2);
+const postSystem = (text: string) => addChat([{ id: uid(), role: "tutor", system: true, text, at: Date.now() }]);
 type Mode = "chat" | "voz" | "whatsapp";
 
 /** WhatsApp-style formatting: *bold* and _italic_, rendered as text (no HTML injection). */
@@ -38,20 +41,33 @@ function Chat({ s }: { s: LearnerState }) {
   const initial = (params.get("modo") as Mode) || "chat";
   const [mode, setMode] = useState<Mode>(["chat", "voz", "whatsapp"].includes(initial) ? initial : "chat");
   const [text, setText] = useState("");
-  const [scenario, setScenario] = useState<string>("");
+  const tutor = useTutor();
+  const speak = (text: string, o: { rate?: number } = {}) => tutorSay(tutor, text, o);
+  const [scenarioId, setScenarioId] = useState<string>(() => {
+    const c = params.get("cenario");
+    return SCENARIOS.some((x) => x.id === c) ? c! : "free";
+  });
+  const scenario = SCENARIOS.find((x) => x.id === scenarioId)?.scenario ?? "";
   const [busy, setBusy] = useState(false);
   const [rec, setRec] = useState<null | { stop: () => void }>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [autoVoice, setAutoVoice] = useState(true);
+  const [autoVoiceChat, setAutoVoiceChat] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const lang = LANG_BY_CODE[s.lang];
 
   useEffect(() => {
     if (s.chat.length === 0) {
-      const opener = s.lang === "en" ? `💊 ${DAILY_PILL[s.level][new Date().getDate() % DAILY_PILL[s.level].length]}` : OPENERS[s.lang];
-      addChat([{ id: uid(), role: "tutor", text: opener, at: Date.now() }]);
+      const pill = s.lang === "en" ? `\n\n💊 ${DAILY_PILL[s.level][new Date().getDate() % DAILY_PILL[s.level].length]}` : "";
+      addChat([{ id: uid(), role: "tutor", text: tutor.lines.hello + pill, at: Date.now() }]);
     }
-  }, [s.chat.length, s.lang, s.level]);
+  }, [s.chat.length, s.lang, s.level, tutor.lines.hello]);
+
+  function chooseScenario(id: string) {
+    setScenarioId(id);
+    const c = SCENARIOS.find((x) => x.id === id);
+    if (c && id !== "free") postSystem(`🎬 Cenário: *${c.label}*. ${tutor.name} entra no papel. Mande a primeira mensagem!`);
+  }
 
   useEffect(() => {
     const el = scroller.current;
@@ -71,7 +87,7 @@ function Chat({ s }: { s: LearnerState }) {
       const res = await fetch("/api/tutor", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ level: s.level, lang: s.lang, mode: media === "AUDIO" ? "speaking" : "chat", channel: mode === "whatsapp" ? "whatsapp" : "app", scenario: scenario || undefined, media_kind: media, message: userMsg.text, history }),
+        body: JSON.stringify({ level: s.level, lang: s.lang, mode: media === "AUDIO" ? "speaking" : "chat", channel: mode === "whatsapp" ? "whatsapp" : "app", scenario: scenario || undefined, tutor: tutor.id, media_kind: media, message: userMsg.text, history }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Erro");
@@ -87,7 +103,10 @@ function Chat({ s }: { s: LearnerState }) {
       const out: ChatMessage[] = [{ id: uid(), role: "tutor", text: ai.reply_message, feedback: (ai.whatsapp_feedback_block || "") + vocabLine, details: ai.correction_feedback, at: Date.now() }];
       if (r.examUnlocked) out.push({ id: uid(), role: "tutor", system: true, text: `🎯 *Exame final do ${CEFR_LABEL[s.level]} liberado!* Abra o Início para fazer.`, at: Date.now() });
       addChat(out);
-      if (mode === "voz" && autoVoice) speak(ai.reply_message.replace(/\([^)]*\)/g, ""));
+      if ((mode === "voz" && autoVoice) || autoVoiceChat) {
+        await speak(ai.reply_message);
+        if (mode === "voz" && ai.correction_feedback.native_phrasing && ai.correction_feedback.errors.length) await speak(ai.correction_feedback.native_phrasing, { rate: 0.85 });
+      }
     } catch (e) {
       addChat([{ id: uid(), role: "tutor", system: true, text: `⚠️ ${(e as Error).message}`, at: Date.now() }]);
     } finally {
@@ -111,13 +130,15 @@ function Chat({ s }: { s: LearnerState }) {
 
   const wa = mode === "whatsapp";
   const lastTutor = [...s.chat].reverse().find((m) => m.role === "tutor" && !m.system);
+  const mood: Mood = rec ? "listening" : busy ? "thinking" : lastTutor?.details ? (lastTutor.details.errors.length ? "concerned" : "happy") : "idle";
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 px-4 py-4 lg:flex-row lg:gap-6 lg:px-8 lg:py-8">
       <aside className="lg:w-72">
         <p className="eyebrow hidden lg:block">{lang.flag} {lang.name} · {CEFR_LABEL[s.level]}</p>
-        <h1 className="text-xl font-black tracking-tight lg:mt-2 lg:text-2xl">Tutor de IA</h1>
-        <p className="mt-2 hidden text-sm text-muted lg:block">Converse 24h. Cada mensagem é corrigida no seu nível, com o erro, o motivo e como um nativo diria.</p>
+        <h1 className="text-xl font-black tracking-tight lg:mt-2 lg:text-2xl">Conversar com {tutor.name}</h1>
+        <p className="mt-2 hidden text-sm text-muted lg:block">{tutor.flag} {tutor.city}. Converse 24h: cada mensagem é corrigida no seu nível, com o erro, o motivo e como um nativo diria.</p>
+        <Link href="/professores" className="mt-1 hidden text-xs text-accent lg:inline-block">Trocar de professor →</Link>
         <div className="mt-3 flex gap-1.5" role="tablist" aria-label="Modo">
           {([["chat", "💬 Chat"], ["voz", "🎙️ Voz"], ["whatsapp", "🟢 WhatsApp"]] as const).map(([id, label]) => (
             <button key={id} role="tab" aria-selected={mode === id} onClick={() => setMode(id)} className={`chip ${mode === id ? "chip-on" : ""}`}>{label}</button>
@@ -126,7 +147,7 @@ function Chat({ s }: { s: LearnerState }) {
         <p className="eyebrow mt-5 hidden lg:block">Cenário</p>
         <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1 lg:flex-wrap">
           {SCENARIOS.map((c) => (
-            <button key={c.id} onClick={() => setScenario(c.scenario)} className={`chip ${scenario === c.scenario ? "chip-on" : ""}`} title={c.group}>
+            <button key={c.id} onClick={() => chooseScenario(c.id)} className={`chip ${scenarioId === c.id ? "chip-on" : ""}`} title={c.group}>
               {c.group === "Carreira" ? "💼 " : ""}{c.label}
             </button>
           ))}
@@ -136,10 +157,11 @@ function Chat({ s }: { s: LearnerState }) {
 
       {mode === "voz" ? (
         <section className="flex flex-1 flex-col items-center justify-center rounded-3xl border border-line bg-surface p-6 text-center lg:min-h-[78vh]" aria-label="Conversa por voz">
-          <div className={`grid h-40 w-40 place-items-center rounded-full ${rec ? "animate-pulse bg-bad/15" : busy ? "animate-pulse bg-soft" : "bg-soft"}`}>
-            <LogoMark size={96} />
+          <div className={`grid h-56 w-56 place-items-center rounded-full ${rec ? "bg-bad/10" : "bg-soft"}`}>
+            <TutorAvatar tutor={tutor} mood={mood} size={170} />
           </div>
-          <p className="mt-6 min-h-12 max-w-lg text-lg font-semibold" lang={s.lang}>{busy ? "Pensando…" : lastTutor?.text ?? ""}</p>
+          <p className="mt-2 text-sm font-semibold">{tutor.name} · {tutor.flag} {tutor.city}</p>
+          <p className="mt-6 min-h-12 max-w-lg whitespace-pre-line text-lg font-semibold" lang={s.lang}>{busy ? "Pensando…" : lastTutor?.text ?? ""}</p>
           {lastTutor?.details && lastTutor.details.errors.length > 0 && (
             <div className="mt-3 max-w-lg rounded-xl bg-bg p-3 text-left text-sm">
               {lastTutor.details.errors.map((e, i) => <p key={i}><s className="text-bad">{e.original}</s> → <b className="text-good">{e.correction}</b> · <span className="text-muted">{e.explanation_pt}</span></p>)}
@@ -154,19 +176,20 @@ function Chat({ s }: { s: LearnerState }) {
           )}
           <p className="mt-3 text-sm text-muted">{rec ? "Ouvindo… toque para enviar" : "Toque e fale. A resposta é lida em voz alta."}</p>
           <div className="mt-4 flex gap-2">
-            {lastTutor && <button className="chip" onClick={() => speak(lastTutor.text.replace(/\([^)]*\)/g, ""))}>🔊 repetir</button>}
-            {lastTutor && <button className="chip" onClick={() => speak(lastTutor.text.replace(/\([^)]*\)/g, ""), { rate: 0.65 })}>🐢 devagar</button>}
+            {lastTutor && <button className="chip" onClick={() => speak(lastTutor.text)}>🔊 repetir</button>}
+            {lastTutor && <button className="chip" onClick={() => speak(lastTutor.text, { rate: 0.65 })}>🐢 devagar</button>}
             <button className={`chip ${autoVoice ? "chip-on" : ""}`} onClick={() => setAutoVoice(!autoVoice)}>Voz automática</button>
           </div>
         </section>
       ) : (
         <section className={`flex h-[calc(100dvh-16rem)] min-h-96 flex-1 flex-col overflow-hidden rounded-3xl border border-line lg:h-[80vh] ${wa ? "bg-[#efeae2] dark:bg-[#0b141a]" : "bg-surface"}`} aria-label="Conversa com o tutor">
           <header className={`flex items-center gap-3 px-4 py-3 ${wa ? "bg-[#075e54] text-white" : "border-b border-line"}`}>
-            <LogoMark size={36} />
-            <div>
-              <p className="text-sm font-semibold">Fluently Tutor · {lang.name}</p>
+            <div className="-my-2 h-12 w-12 overflow-hidden rounded-full bg-soft"><TutorAvatar tutor={tutor} mood={mood} size={48} /></div>
+            <div className="flex-1">
+              <p className="text-sm font-semibold">{tutor.name} · {tutor.flag} {lang.name}</p>
               <p className={`text-xs ${wa ? "opacity-80" : "text-muted"}`}>{busy ? "digitando…" : "online"}</p>
             </div>
+            <button onClick={() => setAutoVoiceChat(!autoVoiceChat)} aria-pressed={autoVoiceChat} className={`rounded-full px-2.5 py-1 text-xs ${wa ? "bg-white/15" : "border border-line"} ${autoVoiceChat ? "font-semibold" : "opacity-70"}`}>{autoVoiceChat ? "🔊 voz ligada" : "🔈 voz desligada"}</button>
           </header>
           <div ref={scroller} className={`flex-1 space-y-2 overflow-y-auto p-4 ${wa ? "" : "bg-bg"}`} aria-live="polite">
             {s.chat.map((m) => (
@@ -177,7 +200,7 @@ function Chat({ s }: { s: LearnerState }) {
                   {m.feedback && <p className="mt-2 whitespace-pre-wrap border-t border-black/10 pt-2"><WaText text={m.feedback} /></p>}
                   {m.role === "tutor" && !m.system && (
                     <div className="mt-1 flex gap-3 text-xs opacity-70">
-                      <button onClick={() => speak(m.text.replace(/\([^)]*\)/g, ""))}>▶ ouvir</button>
+                      <button onClick={() => speak(m.text)}>▶ ouvir</button>
                       {m.details && <button onClick={() => setOpen(open === m.id ? null : m.id)}>{open === m.id ? "ocultar" : "correção"}</button>}
                     </div>
                   )}
@@ -187,7 +210,7 @@ function Chat({ s }: { s: LearnerState }) {
                       {m.details.errors.map((e, i) => (
                         <p key={i}><s className="text-bad">{e.original}</s> → <b className="text-good">{e.correction}</b> <span className="opacity-70">[{e.rule_tag}]</span><br />{e.explanation_pt}</p>
                       ))}
-                      {m.details.native_phrasing && <p>Como um nativo diria: <i lang={s.lang}>{m.details.native_phrasing}</i></p>}
+                      {m.details.native_phrasing && <p>Como um nativo diria: <i lang={s.lang}>{m.details.native_phrasing}</i> <button className="underline" onClick={() => speak(m.details!.native_phrasing, { rate: 0.85 })}>🔊 {tutor.name} fala</button></p>}
                     </div>
                   )}
                 </div>

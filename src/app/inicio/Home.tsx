@@ -8,7 +8,9 @@ import { FinalExam } from "@/components/learn/FinalExam";
 import { SkillBars } from "@/components/learn/SkillBars";
 import { DAILY_PLAN } from "@/lib/learn/methods";
 import { CEFR_LABEL, MODULE_BY_LEVEL } from "@/lib/curriculum";
-import { togglePlanBlock, usePrefs, today, type LearnerState } from "@/lib/learn/store";
+import { togglePlanBlock, usePrefs, useTutor, today, type LearnerState } from "@/lib/learn/store";
+import { TutorBubble } from "@/components/tutor/Tutor";
+import { scenarioForTheme } from "@/lib/learn/scenarios";
 import { dueCards } from "@/lib/learn/srs";
 import { LANG_BY_CODE, THEMES, units } from "@/lib/content";
 
@@ -23,6 +25,7 @@ function greeting() {
 
 function Dashboard({ s }: { s: LearnerState }) {
   const prefs = usePrefs();
+  const tutor = useTutor();
   const [exam, setExam] = useState(false);
   const [now] = useState(() => Date.now());
   const lang = LANG_BY_CODE[s.lang];
@@ -51,6 +54,18 @@ function Dashboard({ s }: { s: LearnerState }) {
         </div>
         <Link href="/idiomas" className="btn-ghost text-sm">+ outro idioma</Link>
       </header>
+
+      <TutorBubble className="mt-6" tutor={tutor} size={96} say={tutor.lines.hello} title={`${tutor.name}, ${tutor.gender === "m" ? "seu professor" : "sua professora"} de ${lang.name.toLowerCase()} · ${tutor.flag} ${tutor.city}`}>
+        <p>
+          {due > 0 ? `Hoje você tem ${due} ${due === 1 ? "cartão" : "cartões"} para revisar. ` : "Sua revisão está em dia. "}
+          Depois, vamos para {theme.icon} {theme.label.toLowerCase()} e terminamos com uma conversa.
+        </p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Link href={`/curso/${nextUnit.theme}`} className="chip chip-on">Começar a lição</Link>
+          <Link href={`/conversar?cenario=${scenarioForTheme(nextUnit.theme).id}`} className="chip">💬 Conversar sobre {theme.label.toLowerCase()}</Link>
+          <Link href="/professores" className="chip">Trocar de professor</Link>
+        </div>
+      </TutorBubble>
 
       {/* KPIs */}
       <section className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Resumo">

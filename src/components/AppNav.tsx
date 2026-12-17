@@ -10,6 +10,8 @@ import { setSpeechLang } from "@/lib/learn/speech";
 import { CEFR_LABEL } from "@/lib/curriculum";
 import { useSync } from "@/lib/sync/engine";
 import { LANGS, LANG_BY_CODE } from "@/lib/content/languages";
+import { tutorFor } from "@/lib/tutors";
+import { TutorAvatar } from "./tutor/Tutor";
 
 type Item = { href: string; label: string; icon: string };
 
@@ -28,18 +30,20 @@ const I = {
   more: "M5 12h.01M12 12h.01M19 12h.01",
   test: "M12 3a9 9 0 1 0 9 9M12 7v5l3 3",
   cloud: "M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 9.5 4.25 4.25 0 0 0 7 18z",
+  teacher: "M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 10c0-4 3-7 7-7s7 3 7 7M17 4l3-1M18 8h3",
 };
 
 export const NAV: { group: string; items: Item[] }[] = [
   { group: "Aprender", items: [
     { href: "/inicio", label: "Início", icon: I.home },
-    { href: "/curso", label: "Curso", icon: I.course },
-    { href: "/flashcards", label: "Flashcards", icon: I.cards },
+    { href: "/curso", label: "Curso por módulos", icon: I.course },
+    { href: "/flashcards", label: "Revisão (flashcards)", icon: I.cards },
     { href: "/praticar", label: "Praticar 5 habilidades", icon: I.practice },
   ] },
   { group: "Conversar", items: [
-    { href: "/conversar", label: "Tutor de IA", icon: I.chat },
-    { href: "/videos", label: "Vídeos de conversação", icon: I.video },
+    { href: "/professores", label: "Professores nativos", icon: I.teacher },
+    { href: "/conversar", label: "Conversar com o professor", icon: I.chat },
+    { href: "/videos", label: "Cenas animadas", icon: I.video },
   ] },
   { group: "Explorar", items: [
     { href: "/biblioteca", label: "Biblioteca e questões", icon: I.library },
@@ -57,7 +61,7 @@ export const NAV: { group: string; items: Item[] }[] = [
 const TABS: Item[] = [
   { href: "/inicio", label: "Início", icon: I.home },
   { href: "/curso", label: "Curso", icon: I.course },
-  { href: "/praticar", label: "Praticar", icon: I.practice },
+  { href: "/flashcards", label: "Revisar", icon: I.cards },
   { href: "/conversar", label: "Conversar", icon: I.chat },
 ];
 
@@ -153,7 +157,7 @@ export function AppNav() {
 
   useEffect(() => {
     if (prefs) {
-      setSpeechLang(LANG_BY_CODE[prefs.lang].speech);
+      setSpeechLang(tutorFor(prefs.lang, prefs.tutors?.[prefs.lang]).speech ?? LANG_BY_CODE[prefs.lang].speech);
       document.documentElement.dataset.studyLang = prefs.lang;
     }
   }, [prefs]);
@@ -220,6 +224,11 @@ export function AppNav() {
           </Link>
           <div className="flex items-center gap-2">
             <Stats />
+            {prefs && (
+              <Link href="/professores" aria-label="Professores" className="-my-1 h-9 w-9 overflow-hidden rounded-full bg-soft">
+                <TutorAvatar tutor={tutorFor(prefs.lang, prefs.tutors?.[prefs.lang])} size={36} />
+              </Link>
+            )}
             <SyncBadge />
             <LangPicker compact />
           </div>

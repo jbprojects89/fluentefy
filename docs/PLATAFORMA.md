@@ -13,11 +13,11 @@ Documento de referência da plataforma: arquitetura, matriz curricular, método,
  Navegador / PWA  ───►  │ Next.js 16 (App Router)                                  │
  (desktop e celular)    │  /            Hero + trilha + método (parallax)          │
                         │  /avaliacao   teste adaptativo (IRT 3PL + EAP)           │
-                        │  /estudar     plano do dia, SRS, shadowing, escuta,      │
+                        │  /inicio     plano do dia, SRS, shadowing, escuta,      │
                         │               marcos e exame final                       │
                         │  /trilha      matriz CEFR com status                     │
                         │  /hub         YouTube · NotebookLM · Web → aula          │
-                        │  /whatsapp    simulador do tutor                         │
+                        │  /conversar    simulador do tutor                         │
                         │  /api/tutor   ─┐                                         │
                         │  /api/ingest  ─┼─► AI SDK 7 ─► Google Gemini  │
                         │  /api/assess-writing ┘                                   │
@@ -69,14 +69,14 @@ O exame final só é liberado quando **os cinco marcos** são atingidos; a promo
 
 | # | Frente | O que o aluno faz | Onde |
 |---|---|---|---|
-| 1 | **Fonética, sons e escuta ativa** | Phonics (letra ↔ som), shadowing de frases curtas em velocidade lenta e natural, escuta em ritmos diferentes; a gravação mede correspondência e clareza | `/estudar#pronuncia`, Escuta ativa |
-| 2 | **Vocabulário contextual com SRS** | Cartões são blocos reais (chunks, collocations, phrasal verbs). SM-2 adaptado com **retenção monitorada ≥ 85%**: abaixo da meta, intervalos encurtam (até 40%) e entram menos cartões novos (3 a 6/dia); acima de 92%, os intervalos crescem 10% | `src/lib/learn/srs.ts`, `/estudar#revisao` |
-| 3 | **Gramática aplicada** | Uma regra por vez, uso imediato em frases da própria vida, correção na hora | Tutor (`/whatsapp`) |
+| 1 | **Fonética, sons e escuta ativa** | Phonics (letra ↔ som), shadowing de frases curtas em velocidade lenta e natural, escuta em ritmos diferentes; a gravação mede correspondência e clareza | `/inicio#pronuncia`, Escuta ativa |
+| 2 | **Vocabulário contextual com SRS** | Cartões são blocos reais (chunks, collocations, phrasal verbs). SM-2 adaptado com **retenção monitorada ≥ 85%**: abaixo da meta, intervalos encurtam (até 40%) e entram menos cartões novos (3 a 6/dia); acima de 92%, os intervalos crescem 10% | `src/lib/learn/srs.ts`, `/inicio#revisao` |
+| 3 | **Gramática aplicada** | Uma regra por vez, uso imediato em frases da própria vida, correção na hora | Tutor (`/conversar`) |
 | 4 | **Leitura graduada** | Texto da web ou próprio, com nível estimado, densidade de palavras acima do nível e nota de pré-estudo; resumo adaptado e depois o original | `/hub` |
 | 5 | **Escrita guiada e livre** | Correção com erro, motivo (`rule_tag` + explicação) e versão mais natural; cada correção pode virar cartão | Tutor, `/avaliacao` |
-| 6 | **Fala, roleplay e conversação** | Cenários reais: apresentação, viagem, restaurante, trabalho, entrevista, reunião; micro-conversas por texto e áudio no WhatsApp | `/whatsapp`, n8n |
+| 6 | **Fala, roleplay e conversação** | Cenários reais: apresentação, viagem, restaurante, trabalho, entrevista, reunião; micro-conversas por texto e áudio no WhatsApp | `/conversar`, n8n |
 | 7 | **Hub híbrido de conhecimento** | YouTube com transcrição, glossário e exercícios; NotebookLM (notas, PDFs) com grounding estrito; debate em áudio entre dois hosts calibrado ao nível; artigos atuais da web | `/hub`, `/api/ingest` |
-| 8 | **Avaliação quantitativa e certificação** | Teste de nível adaptativo, painel com os 5 marcos, exame final que promove automaticamente | `/avaliacao`, `/estudar`, RPC |
+| 8 | **Avaliação quantitativa e certificação** | Teste de nível adaptativo, painel com os 5 marcos, exame final que promove automaticamente | `/avaliacao`, `/inicio`, RPC |
 
 Métodos comprovados que sustentam as frentes: repetição espaçada, recuperação ativa (lembrar antes de ver a resposta), input compreensível (i+1, pela densidade lexical), output com feedback corretivo imediato, shadowing, prática distribuída em blocos curtos e ofensiva diária.
 
@@ -180,11 +180,11 @@ Testado: evento duplicado ignorado, expressão repetida (“Hello”/“hello”
 
 ## 6. Fluxo n8n · 10 nós
 
-Arquivo para importar: `n8n/whatsapp-tutor.workflow.json` (gerado por `scripts/build-n8n.ts`).
+Arquivo para importar: `n8n/conversar-tutor.workflow.json` (gerado por `scripts/build-n8n.ts`).
 
 | # | Nó | Função |
 |---|---|---|
-| 1 | Webhook POST `/webhook/whatsapp-tutor` | Recebe o evento do WhatsApp |
+| 1 | Webhook POST `/webhook/conversar-tutor` | Recebe o evento do WhatsApp |
 | 2 | Code · normalizar | Meta Cloud API ou Evolution API → `phone_e164`, `provider_message_id`, `media_kind` (TEXT/AUDIO), `raw_text`, dados do áudio |
 | 3 | IF | Ignora `from_me = true`, telefone vazio e mídia não suportada |
 | 4 | Postgres | Busca aluno, nível CEFR, módulo e progresso (devolve linha mesmo para aluno novo) |
@@ -242,3 +242,22 @@ Para ativar o banco: crie um projeto Supabase, rode as duas migrações em `supa
 2. Endpoint `/api/progress` para o app chamar a mesma RPC.
 3. Áudio do debate com vozes neurais (ElevenLabs ou OpenAI TTS) no lugar da voz do navegador.
 4. Banco de exames maior por nível (hoje 6 a 8 questões por exame).
+
+---
+
+## Professores nativos animados
+
+Cada idioma tem pelo menos um professor (inglês e espanhol têm dois, para escolher o sotaque): Emma (Chicago) e Oliver (Londres), Lucía (Madri) e Mateo (Cidade do México), Camille (Paris), Giulia (Roma), Lukas (Berlim), Yuki (Tóquio), Min-jun (Seul) e Lin (Pequim). São personagens originais desenhados em SVG (`src/components/tutor/Character.tsx`), sem imagens: respiram, piscam, mexem a boca enquanto a voz toca, inclinam a cabeça quando ouvem e reagem a acertos e erros.
+
+| Onde | O que o professor faz |
+|---|---|
+| `/professores` | Apresentação, voz de cada um e escolha por idioma (sincroniza entre aparelhos) |
+| `/inicio` | Cumprimenta, diz o que revisar e qual aula vem a seguir |
+| `/curso` e aulas | Explica cada uma das 5 etapas, comemora o fim da aula |
+| Exercícios | Reage a cada resposta, fala a resposta certa e explica o erro |
+| Fala e escrita | Repete devagar quando falta palavra; lê a correção e a versão natural |
+| `/conversar` | Assume o papel no cenário escolhido; a IA responde como esse professor (`persona` no prompt) |
+
+Dados dos professores: `src/lib/tutors.ts`. Voz: Web Speech API com o sotaque do professor (`en-US`, `en-GB`, `es-ES`, `es-MX`…), escolhendo voz masculina ou feminina quando o sistema oferece.
+
+**Cobertura garantida:** toda unidade de todos os 8 idiomas tem cena animada e cenário de conversa. O teste `src/lib/content/__tests__/coverage.test.ts` falha se algum idioma ficar com uma unidade incompleta.
