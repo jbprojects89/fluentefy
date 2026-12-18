@@ -30,15 +30,19 @@ const I = {
   more: "M5 12h.01M12 12h.01M19 12h.01",
   test: "M12 3a9 9 0 1 0 9 9M12 7v5l3 3",
   cloud: "M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 9.5 4.25 4.25 0 0 0 7 18z",
+  plan: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h3",
+  mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3",
   teacher: "M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 10c0-4 3-7 7-7s7 3 7 7M17 4l3-1M18 8h3",
 };
 
 export const NAV: { group: string; items: Item[] }[] = [
   { group: "Aprender", items: [
     { href: "/inicio", label: "Início", icon: I.home },
+    { href: "/plano", label: "Plano de estudos", icon: I.plan },
     { href: "/curso", label: "Curso por módulos", icon: I.course },
     { href: "/flashcards", label: "Revisão (flashcards)", icon: I.cards },
     { href: "/praticar", label: "Praticar 5 habilidades", icon: I.practice },
+    { href: "/gravacoes", label: "Gravações de pronúncia", icon: I.mic },
   ] },
   { group: "Conversar", items: [
     { href: "/professores", label: "Professores nativos", icon: I.teacher },
@@ -46,7 +50,7 @@ export const NAV: { group: string; items: Item[] }[] = [
     { href: "/videos", label: "Cenas animadas", icon: I.video },
   ] },
   { group: "Explorar", items: [
-    { href: "/biblioteca", label: "Biblioteca e questões", icon: I.library },
+    { href: "/biblioteca", label: "Biblioteca e banco de questões", icon: I.library },
     { href: "/simulados", label: "Simulados e certificação", icon: I.exam },
     { href: "/hub", label: "Hub: YouTube e web", icon: I.hub },
     { href: "/trilha", label: "Trilha CEFR", icon: I.trail },
@@ -60,9 +64,9 @@ export const NAV: { group: string; items: Item[] }[] = [
 
 const TABS: Item[] = [
   { href: "/inicio", label: "Início", icon: I.home },
+  { href: "/plano", label: "Plano", icon: I.plan },
   { href: "/curso", label: "Curso", icon: I.course },
   { href: "/flashcards", label: "Revisar", icon: I.cards },
-  { href: "/conversar", label: "Conversar", icon: I.chat },
 ];
 
 function Icon({ d, size = 20 }: { d: string; size?: number }) {

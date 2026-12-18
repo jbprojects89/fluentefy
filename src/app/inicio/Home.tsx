@@ -6,9 +6,9 @@ import { RequireStart } from "@/components/learn/Onboarding";
 import { Milestones } from "@/components/learn/Milestones";
 import { FinalExam } from "@/components/learn/FinalExam";
 import { SkillBars } from "@/components/learn/SkillBars";
-import { DAILY_PLAN } from "@/lib/learn/methods";
+import { MODE, PILLAR, dayPlan, emptyStudy, minimumDay, totalMinutes } from "@/lib/learn/studyplan";
 import { CEFR_LABEL, MODULE_BY_LEVEL } from "@/lib/curriculum";
-import { togglePlanBlock, usePrefs, useTutor, today, type LearnerState } from "@/lib/learn/store";
+import { toggleStudyBlock, usePrefs, useTutor, today, type LearnerState } from "@/lib/learn/store";
 import { TutorBubble } from "@/components/tutor/Tutor";
 import { scenarioForTheme } from "@/lib/learn/scenarios";
 import { dueCards } from "@/lib/learn/srs";
@@ -33,7 +33,12 @@ function Dashboard({ s }: { s: LearnerState }) {
   const due = dueCards(s.cards, s.reviewLog, now).length;
   const xpToday = prefs?.xpByDay[today()] ?? 0;
   const goal = prefs?.dailyGoalXp ?? 50;
-  const minutesDone = DAILY_PLAN.filter((b) => s.plan.done.includes(b.id)).reduce((a, b) => a + b.minutes, 0);
+  const study = s.study ?? emptyStudy();
+  const todayKey = today();
+  const blocks = study.config ? dayPlan(study.config, s.level, new Date(now)) : minimumDay();
+  const doneToday = study.done[todayKey] ?? [];
+  const planTotal = totalMinutes(blocks);
+  const minutesDone = totalMinutes(blocks.filter((b) => doneToday.includes(b.id)));
   const nextUnit = units(s.lang).find((u) => !s.lessonsDone.includes(`${s.lang}-${u.theme}`)) ?? units(s.lang)[0];
   const theme = THEMES.find((t) => t.id === nextUnit.theme)!;
 
@@ -72,7 +77,7 @@ function Dashboard({ s }: { s: LearnerState }) {
         <Kpi label="Meta de XP hoje" value={`${xpToday}/${goal}`} pct={(xpToday / goal) * 100} />
         <Kpi label="Ofensiva" value={`🔥 ${s.streak} ${s.streak === 1 ? "dia" : "dias"}`} sub={`recorde ${s.longestStreak}`} />
         <Kpi label="Cartões para hoje" value={String(due)} sub={`${s.cards.length} no baralho`} href="/flashcards" />
-        <Kpi label="Plano de hoje" value={`${minutesDone}/30 min`} pct={(minutesDone / 30) * 100} />
+        <Kpi label="Plano de hoje" value={`${minutesDone}/${planTotal} min`} pct={(minutesDone / planTotal) * 100} href="/plano" />
       </section>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.5fr_1fr]">
@@ -85,26 +90,35 @@ function Dashboard({ s }: { s: LearnerState }) {
             <span className="mt-4 inline-flex rounded-xl bg-white px-4 py-2 text-sm font-semibold text-indigo-700">Começar lição →</span>
           </Link>
 
-          {/* Daily plan */}
+          {/* Today's study plan */}
           <section aria-labelledby="plano">
-            <h2 id="plano" className="font-semibold">Plano de 30 minutos</h2>
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 id="plano" className="font-semibold">Seu plano de hoje</h2>
+              <Link href="/plano" className="text-sm font-medium text-accent">{study.config ? "Ver semana e diário →" : "Montar meu plano →"}</Link>
+            </div>
+            {!study.config && (
+              <Link href="/plano" className="card mt-3 block border-accent/60 p-4 text-sm hover:border-accent">
+                <b>Monte seu plano de estudos em 1 minuto.</b> Ele divide o seu tempo entre os 4 pilares (vocabulário, gramática, pronúncia e fala), aproveita os tempos mortos do dia e guarda um diário da sua evolução. Enquanto isso, o mínimo do dia:
+              </Link>
+            )}
             <ol className="mt-3 grid gap-3 sm:grid-cols-2">
-              {DAILY_PLAN.map((b) => {
-                const done = s.plan.done.includes(b.id);
+              {blocks.map((b) => {
+                const done = doneToday.includes(b.id);
                 return (
                   <li key={b.id} className={`card flex flex-col p-4 ${done ? "border-good/60" : ""}`}>
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-semibold">{b.when} · {b.minutes} min · {b.where}</span>
-                      <button onClick={() => togglePlanBlock(b.id)} aria-pressed={done} aria-label={done ? `Desmarcar ${b.where}` : `Marcar ${b.where} como feito`}
-                        className={`grid h-6 w-6 place-items-center rounded-full border text-xs ${done ? "border-good bg-good text-bg" : "border-line"}`}>{done ? "✓" : ""}</button>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold">{PILLAR[b.pillar].icon} {b.title}</span>
+                      <button onClick={() => toggleStudyBlock(todayKey, b.id)} aria-pressed={done} aria-label={done ? `Desmarcar ${b.title}` : `Marcar ${b.title} como feito`}
+                        className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border text-xs ${done ? "border-good bg-good text-bg" : "border-line"}`}>{done ? "✓" : ""}</button>
                     </div>
+                    <p className="mt-1 text-xs text-muted">{MODE[b.mode].label} · {b.minutes} min</p>
                     <p className="mt-2 flex-1 text-sm text-muted">{b.what}</p>
                     <Link href={b.href} className="mt-3 text-sm font-medium text-accent">Abrir →</Link>
                   </li>
                 );
               })}
             </ol>
-            <p className="mt-3 text-sm text-muted">Dia corrido? 5 minutos de flashcards ou uma mensagem para o tutor já mantêm a ofensiva.</p>
+            <p className="mt-3 text-sm text-muted">Dia corrido? 5 minutos de flashcards e uma frase em voz alta já mantêm a ofensiva.</p>
           </section>
 
           <SkillBars s={s} />

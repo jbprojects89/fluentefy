@@ -12,7 +12,8 @@ type Tab = "recursos" | "questoes" | "frases";
 
 export default function Library() {
   const prefs = usePrefs();
-  const [tab, setTab] = useState<Tab>("recursos");
+  // Links like /biblioteca?aba=questoes&habilidade=grammar open the bank already filtered.
+  const [tab, setTab] = useState<Tab>(() => (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("aba") === "questoes" ? "questoes" : "recursos"));
   if (!prefs) return <main className="flex-1" aria-busy="true" />;
   const lang = LANG_BY_CODE[prefs.lang];
   const stats = bankStats();
@@ -66,22 +67,31 @@ function Resources({ code }: { code: keyof typeof RESOURCES }) {
 
 function Bank({ code }: { code: keyof typeof RESOURCES & string }) {
   const all = questionBank(code as never);
-  const [skill, setSkill] = useState<Skill | "todas">("todas");
+  const [skill, setSkill] = useState<Skill | "todas">(() => {
+    const h = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("habilidade") : null;
+    return h && h in SKILL_LABEL ? (h as Skill) : "todas";
+  });
   const [level, setLevel] = useState<Cefr | "todos">("todos");
+  const [topic, setTopic] = useState("todos");
   const [run, setRun] = useState(0);
   const [res, setRes] = useState<QuizResult | null>(null);
-  const filtered = all.filter((q) => (skill === "todas" || q.skill === skill) && (level === "todos" || q.level === level));
+  const bySkill = all.filter((q) => skill === "todas" || q.skill === skill);
+  const topics = Array.from(new Set(bySkill.map((q) => q.topic).filter((t): t is string => Boolean(t)))).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const filtered = bySkill.filter((q) => (level === "todos" || q.level === level) && (topic === "todos" || q.topic === topic));
   const set = useMemo(() => shuffle(filtered, `bank-${run}`).slice(0, 10), [run]); // eslint-disable-line react-hooks/exhaustive-deps
   const counts = (Object.keys(SKILL_LABEL) as Skill[]).map((k) => [k, all.filter((q) => q.skill === k).length] as const);
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
         {counts.map(([k, n]) => (
-          <div key={k} className="card p-4"><p className="text-2xl font-black">{n}</p><p className="text-xs text-muted">{SKILL_LABEL[k]}</p></div>
+          <button key={k} onClick={() => { setSkill(k); setTopic("todos"); }} className={`card p-4 text-left ${skill === k ? "border-accent" : ""}`} aria-pressed={skill === k}>
+            <p className="text-2xl font-black">{n}</p><p className="text-xs text-muted">{SKILL_LABEL[k]}</p>
+          </button>
         ))}
       </div>
+      <p className="mt-3 text-sm text-muted">Pronúncia e fala usam o microfone (melhor no Chrome): você responde em voz alta e o app confere o que entendeu.</p>
       <div className="mt-4 flex flex-wrap gap-2">
-        <select className="rounded-xl border border-line bg-surface px-3 py-2 text-sm" value={skill} onChange={(e) => setSkill(e.target.value as Skill)} aria-label="Habilidade">
+        <select className="rounded-xl border border-line bg-surface px-3 py-2 text-sm" value={skill} onChange={(e) => { setSkill(e.target.value as Skill); setTopic("todos"); }} aria-label="Habilidade">
           <option value="todas">Todas as habilidades</option>
           {(Object.keys(SKILL_LABEL) as Skill[]).map((k) => <option key={k} value={k}>{SKILL_LABEL[k]}</option>)}
         </select>
@@ -89,6 +99,12 @@ function Bank({ code }: { code: keyof typeof RESOURCES & string }) {
           <option value="todos">Todos os níveis</option>
           {CEFR.map((c) => <option key={c} value={c}>{CEFR_LABEL[c]}</option>)}
         </select>
+        {topics.length > 0 && (
+          <select className="rounded-xl border border-line bg-surface px-3 py-2 text-sm" value={topic} onChange={(e) => setTopic(e.target.value)} aria-label="Assunto">
+            <option value="todos">Todos os assuntos</option>
+            {topics.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+        )}
         <button className="btn-primary py-2" disabled={!filtered.length} onClick={() => { setRes(null); setRun(run + 1); }}>Praticar 10 questões ({filtered.length} disponíveis)</button>
       </div>
       {run > 0 && (

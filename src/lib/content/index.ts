@@ -11,6 +11,7 @@ import { LANG_BY_CODE } from "./languages";
 import type { Dialogue, LangCode, LangPack, Phrase, ThemeId } from "./types";
 import { EN_SCENES, ES_SCENES, FR_SCENES, IT_SCENES, DE_SCENES } from "./scenes/latin";
 import { JA_SCENES, KO_SCENES, ZH_SCENES } from "./scenes/cjk";
+import { EXTRA_BANK } from "./bank";
 
 export * from "./types";
 export { LANGS, LANG_BY_CODE, EXAM_BY_LEVEL } from "./languages";
@@ -31,20 +32,41 @@ export const PACKS: Record<LangCode, LangPack> = {
 
 export const pack = (code: LangCode): LangPack => PACKS[code];
 
-export type Skill = "vocab" | "listening" | "reading" | "writing" | "grammar";
+export type Skill = "vocab" | "listening" | "reading" | "writing" | "grammar" | "pronunciation" | "speaking";
 
 export const SKILL_LABEL: Record<Skill, string> = {
   vocab: "Vocabulário",
+  grammar: "Gramática",
   listening: "Listening",
+  pronunciation: "Pronúncia",
+  speaking: "Fala",
   reading: "Reading",
   writing: "Writing",
-  grammar: "Gramática",
 };
 
+interface QBase {
+  id: string;
+  skill: Skill;
+  level: Cefr;
+  prompt: string;
+  audio?: string;
+  theme?: ThemeId;
+  /** Grammar point or sub-area, such as "phrasal verbs" or "pares mínimos". */
+  topic?: string;
+  /** Short explanation shown after answering (Portuguese). */
+  explain?: string;
+}
+
 export type Question =
-  | { id: string; kind: "choice"; skill: Skill; level: Cefr; prompt: string; targetPrompt?: boolean; audio?: string; context?: string; options: string[]; answer: number; explain?: string; theme?: ThemeId }
-  | { id: string; kind: "type"; skill: Skill; level: Cefr; prompt: string; audio?: string; answer: string; theme?: ThemeId }
-  | { id: string; kind: "order"; skill: Skill; level: Cefr; prompt: string; audio?: string; words: string[]; answer: string; theme?: ThemeId };
+  | (QBase & { kind: "choice"; targetPrompt?: boolean; context?: string; options: string[]; answer: number })
+  | (QBase & { kind: "type"; answer: string })
+  | (QBase & { kind: "order"; words: string[]; answer: string })
+  /**
+   * Said aloud and checked by speech recognition. With `free`, any answer of at
+   * least `minWords` words counts and `answer` is a model answer; otherwise the
+   * learner must say `answer` (word match ≥ 70%).
+   */
+  | (QBase & { kind: "speak"; answer: string; free?: boolean; minWords?: number; pt?: string });
 
 /* ───────── deterministic helpers ───────── */
 
@@ -153,6 +175,24 @@ export function questionBank(code: LangCode): Question[] {
     });
   });
 
+  // Pronunciation from the pack: read each word of the "difficult sounds" drills aloud.
+  p.pronunciation.forEach((pr, i) => {
+    const seen = new Set<string>();
+    pr.pairs.flat().forEach((w, j) => {
+      if (seen.has(w)) return;
+      seen.add(w);
+      out.push({ id: `${code}-pr${i}-${j}`, kind: "speak", skill: "pronunciation", level: "A1", topic: pr.title, prompt: "Leia em voz alta", answer: w, audio: w, explain: pr.tip });
+    });
+  });
+
+  // Speaking from the pack: say each chunk from its Portuguese meaning.
+  p.phrases.forEach((ph, i) => {
+    out.push({ id: `${code}-${i}-s`, kind: "speak", skill: "speaking", level: ph.level, theme: ph.theme, topic: "traduzir falando", prompt: `Diga em ${LANG_BY_CODE[code].name.toLowerCase()}: “${ph.pt}”`, answer: ph.t.replace(/…/g, "").trim(), audio: ph.t, pt: ph.pt });
+  });
+
+  // Hand-written bank (grammar points, false friends, minimal pairs, word stress, dictation, free answers).
+  (EXTRA_BANK[code] ?? []).forEach((q, i) => out.push({ ...q, id: `${code}-x${i}` } as Question));
+
   cache.set(code, out);
   return out;
 }
@@ -162,10 +202,13 @@ export function levelIndex(l: Cefr) {
 }
 
 /** Questions at or below a level, optionally filtered by skill or theme. */
-export function pickQuestions(code: LangCode, opts: { level?: Cefr; skill?: Skill; theme?: ThemeId; count: number; seed: string; exactLevel?: boolean }): Question[] {
+export function pickQuestions(code: LangCode, opts: { level?: Cefr; skill?: Skill; theme?: ThemeId; count: number; seed: string; exactLevel?: boolean; speak?: boolean }): Question[] {
   const max = opts.level ? levelIndex(opts.level) : 6;
+  // Spoken answers need a microphone: only when asked for, or when the skill is spoken.
+  const speakOk = opts.speak ?? (opts.skill === "speaking" || opts.skill === "pronunciation");
   const pool = questionBank(code).filter(
     (q) =>
+      (speakOk || q.kind !== "speak") &&
       (opts.exactLevel ? levelIndex(q.level) === max : levelIndex(q.level) <= Math.max(max, 1)) &&
       (!opts.skill || q.skill === opts.skill) &&
       (!opts.theme || q.theme === opts.theme),
