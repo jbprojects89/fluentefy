@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { normalize, type Question } from "@/lib/content";
-import { stopSpeaking } from "@/lib/learn/speech";
+import { SKILL_LABEL, normalize, type Question } from "@/lib/content";
+import { canRecognize, listenOnce, phraseMatch, stopSpeaking } from "@/lib/learn/speech";
 import { useTutor } from "@/lib/learn/store";
 import { pick, tutorFor } from "@/lib/tutors";
 import type { LangCode } from "@/lib/content";
@@ -42,6 +42,9 @@ export function Quiz({
   const [checked, setChecked] = useState<null | boolean>(null);
   const [log, setLog] = useState<{ skill: string; ok: boolean }[]>([]);
   const [line, setLine] = useState("");
+  const [rec, setRec] = useState<null | { stop: () => void }>(null);
+  const [said, setSaid] = useState<null | { text: string; match: number }>(null);
+  const [micErr, setMicErr] = useState<string | null>(null);
   const q = questions[idx];
 
   if (!q) {
@@ -65,6 +68,8 @@ export function Quiz({
     setOrder([]);
     setChecked(null);
     setLine("");
+    setSaid(null);
+    setMicErr(null);
     if (idx + 1 < questions.length) setIdx(idx + 1);
     else {
       const correct = nextLog.filter((l) => l.ok).length;
@@ -81,11 +86,35 @@ export function Quiz({
   const answerText =
     q.kind === "choice" ? q.options[q.answer] : q.answer;
 
+  /** Spoken answers: record once, then score the transcript. */
+  async function record() {
+    if (q.kind !== "speak") return;
+    if (rec) return rec.stop();
+    setMicErr(null);
+    try {
+      const r = listenOnce();
+      setRec(r);
+      const timer = setTimeout(() => r.stop(), q.free ? 20000 : 9000);
+      const { transcript } = await r.result;
+      clearTimeout(timer);
+      setRec(null);
+      if (!transcript) return setMicErr("Não ouvi nada. Tente de novo, mais perto do microfone.");
+      const match = q.free ? Math.min(100, Math.round((transcript.split(/\s+/).length / (q.minWords ?? 4)) * 100)) : phraseMatch(q.answer, transcript);
+      setSaid({ text: transcript, match });
+      check(q.free ? transcript.split(/\s+/).filter(Boolean).length >= (q.minWords ?? 4) : match >= 70);
+    } catch (e) {
+      setRec(null);
+      setMicErr((e as Error).message === "not-allowed" ? "Permita o uso do microfone no navegador." : "Não deu para gravar agora.");
+    }
+  }
+
+  const listenFirst = Boolean(q.audio) && (q.skill === "listening" || (q.skill === "pronunciation" && q.kind === "choice") || (q.kind === "speak" && q.free));
+
   return (
     <div>
       <div className="flex items-center justify-between text-xs text-muted">
         <span>{title ?? "Questão"} {idx + 1} de {questions.length}</span>
-        <span className="rounded-full border border-line px-2 py-0.5 capitalize">{q.skill === "vocab" ? "vocabulário" : q.skill === "grammar" ? "gramática" : q.skill}</span>
+        <span className="rounded-full border border-line px-2 py-0.5">{SKILL_LABEL[q.skill]}{q.topic ? ` · ${q.topic}` : ""}</span>
       </div>
       <div className="bar mt-2"><span style={{ width: `${(idx / questions.length) * 100}%` }} /></div>
 
@@ -94,7 +123,7 @@ export function Quiz({
       )}
 
       <div className="mt-5">
-        {q.audio && (q.skill === "listening") ? (
+        {listenFirst ? (
           <div className="flex items-center gap-3">
             {coach && <TutorAvatar tutor={tutor} size={56} />}
             <button className="btn-primary h-14 w-14 rounded-full p-0 text-xl" onClick={() => speak(q.audio!, { rate: 0.9 })} aria-label="Ouvir">▶</button>
@@ -110,6 +139,9 @@ export function Quiz({
           </p>
         )}
         {q.kind === "choice" && q.context && q.skill !== "reading" && <p className="mt-1 text-sm text-muted">{q.context}</p>}
+        {q.kind === "speak" && !q.free && q.skill === "pronunciation" && (
+          <p lang={lang} className="mt-2 text-xl font-semibold">{q.answer} <button className="ml-1 align-middle text-sm text-accent" onClick={() => speak(q.answer, { rate: 0.85 })} aria-label="Ouvir o modelo">🔊</button></p>
+        )}
       </div>
 
       {q.kind === "choice" && (
@@ -150,12 +182,44 @@ export function Quiz({
         </div>
       )}
 
+      {q.kind === "speak" && (
+        <div className="mt-4">
+          {canRecognize() ? (
+            checked === null && (
+              <div className="flex flex-wrap items-center gap-2">
+                <button onClick={record} className={`btn-primary ${rec ? "bg-bad" : ""}`}>{rec ? "■ Parar" : "🎤 Gravar resposta"}</button>
+                {q.free && <span className="text-sm text-muted">Responda em voz alta, com pelo menos {q.minWords ?? 4} palavras.</span>}
+              </div>
+            )
+          ) : (
+            checked === null && (
+              <div className="rounded-xl bg-bg p-3 text-sm">
+                <p className="text-muted">Este navegador não reconhece fala. Diga em voz alta, ouça o modelo e avalie você mesmo.</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button className="btn-ghost" onClick={() => speak(q.answer, { rate: 0.85 })}>🔊 Ouvir modelo</button>
+                  <button className="btn-ghost" onClick={() => check(true)}>Falei certo</button>
+                  <button className="btn-ghost" onClick={() => check(false)}>Preciso treinar</button>
+                </div>
+              </div>
+            )
+          )}
+          {said && (
+            <p className="mt-3 text-sm">Você disse: <i lang={lang}>“{said.text}”</i>{!q.free && <> · {said.match}% igual</>}</p>
+          )}
+          {micErr && <p className="mt-2 text-sm text-bad">{micErr}</p>}
+          {checked !== null && (
+            <p className="mt-2 text-sm">{q.free ? "Exemplo de resposta" : "Modelo"}: <b lang={lang}>{q.answer}</b> <button className="text-accent" onClick={() => speak(q.answer, { rate: 0.85 })} aria-label="Ouvir">🔊</button></p>
+          )}
+        </div>
+      )}
+
       {checked !== null && coach && (
         <div className="mt-4">
           <TutorBubble tutor={tutor} mood={checked ? "cheer" : "concerned"} tone={checked ? "good" : "bad"} say={line || undefined}>
-            {!checked && <p>A resposta certa é <b lang={lang}>{answerText}</b>.</p>}
-            {q.kind === "choice" && q.explain && <p className="text-muted">{q.explain}</p>}
-            {checked && !(q.kind === "choice" && q.explain) && <p className="text-muted">Isso! Continue assim.</p>}
+            {!checked && q.kind !== "speak" && <p>A resposta certa é <b lang={lang}>{answerText}</b>.</p>}
+            {!checked && q.kind === "speak" && <p>{q.free ? "Tente uma frase mais completa." : "Ouça o modelo e tente de novo depois."}</p>}
+            {q.explain && <p className="text-muted">{q.explain}</p>}
+            {checked && !q.explain && <p className="text-muted">Isso! Continue assim.</p>}
           </TutorBubble>
           <button className="btn-primary mt-3" onClick={next} autoFocus>{idx + 1 < questions.length ? "Próxima" : "Ver resultado"}</button>
         </div>
@@ -165,7 +229,7 @@ export function Quiz({
         <div className={`mt-4 rounded-xl p-4 text-sm ${checked ? "bg-good/10" : "bg-bad/10"}`} role="status">
           <p className="font-semibold">{checked ? "✓ Isso!" : "✗ Quase."}</p>
           {!checked && <p className="mt-1">Resposta: <b lang={lang}>{answerText}</b></p>}
-          {q.kind === "choice" && q.explain && <p className="mt-1 text-muted">{q.explain}</p>}
+          {q.explain && <p className="mt-1 text-muted">{q.explain}</p>}
           <button className="btn-primary mt-3" onClick={next} autoFocus>{idx + 1 < questions.length ? "Próxima" : "Ver resultado"}</button>
         </div>
       )}
