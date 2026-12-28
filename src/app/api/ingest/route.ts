@@ -2,7 +2,7 @@ import { generateText, Output } from "ai";
 import { z } from "zod";
 import { CefrSchema, IngestionResult } from "@/lib/ai/contracts";
 import { ingestionSystemPrompt } from "@/lib/ai/prompts";
-import { LONG, AI_NOT_CONFIGURED, aiConfigured, ingestModel } from "@/lib/ai/model";
+import { AI_NOT_CONFIGURED, aiConfigured, withBackup } from "@/lib/ai/model";
 import { fetchSourceText } from "@/lib/ingest/fetch-source";
 
 export const maxDuration = 120;
@@ -40,13 +40,12 @@ export async function POST(req: Request) {
   }
 
   try {
-    const { output } = await generateText({
-      model: ingestModel(),
-      ...LONG,
+    const { output } = await withBackup("ingest", (settings) => generateText({
+      ...settings,
       output: Output.object({ schema: IngestionResult }),
       system: ingestionSystemPrompt(body.target_cefr),
       prompt: `SOURCE TYPE: ${body.source_type}\nSOURCE TITLE: ${title || "(untitled)"}\nSOURCE:\n"""\n${sourceText.slice(0, 40000)}\n"""`,
-    });
+    }));
     return Response.json({ title: title || output.lesson_payload.title, source_excerpt: sourceText.slice(0, 600), ...output });
   } catch (err) {
     console.error("ingest failed", err);

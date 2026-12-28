@@ -1,7 +1,7 @@
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import { LEVELS } from "@/lib/placement/types";
-import { CAREFUL, AI_NOT_CONFIGURED, aiConfigured, placementModel } from "@/lib/ai/model";
+import { AI_NOT_CONFIGURED, aiConfigured, withBackup } from "@/lib/ai/model";
 
 export const maxDuration = 60;
 
@@ -36,9 +36,8 @@ export async function POST(req: Request) {
   const language = lang === "en" ? "English" : "Spanish";
 
   try {
-    const { output } = await generateText({
-      model: placementModel(),
-      ...CAREFUL,
+    const { output } = await withBackup("placement", (settings) => generateText({
+      ...settings,
       output: Output.object({ schema: Feedback }),
       system: [
         `You are an experienced ${language} teacher and certified CEFR examiner for Brazilian learners.`,
@@ -49,7 +48,7 @@ export async function POST(req: Request) {
         "score is 0–100 within the CEFR scale (A1≈10, A2≈25, B1≈45, B2≈62, C1≈80, C2≈95).",
       ].join("\n"),
       prompt: `Task given to the learner (objective test suggests ${estimatedLevel}):\n${task}\n\nLearner's answer:\n"""${text}"""`,
-    });
+    }));
     return Response.json(output);
   } catch (err) {
     console.error("assess-writing failed", err);
