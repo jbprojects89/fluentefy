@@ -55,6 +55,8 @@ interface QBase {
   topic?: string;
   /** Short explanation shown after answering (Portuguese). */
   explain?: string;
+  /** Set when the question retrains an entry of the mistake notebook. */
+  mistakeId?: string;
 }
 
 export type Question =
@@ -159,7 +161,7 @@ export function questionBank(code: LangCode): Question[] {
   });
 
   p.grammar.forEach((g, i) => {
-    out.push({ id: `${code}-g${i}`, kind: "choice", skill: "grammar", level: g.level, prompt: g.prompt, targetPrompt: true, options: g.options, answer: g.answer, explain: g.explain });
+    out.push({ id: `${code}-g${i}`, kind: "choice", skill: "grammar", level: g.level, topic: g.topic, prompt: g.prompt, targetPrompt: true, options: g.options, answer: g.answer, explain: g.explain });
   });
 
   p.readings.forEach((r) => {

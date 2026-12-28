@@ -6,7 +6,7 @@ import { TutorBubble, tutorSay } from "@/components/tutor/Tutor";
 import { CEFR_LABEL } from "@/lib/curriculum";
 import { LANG_BY_CODE, levelIndex, pack, shuffle } from "@/lib/content";
 import { canRecognize, listenOnce, phraseMatch, stopSpeaking, wordDiff } from "@/lib/learn/speech";
-import { recordInteraction, recordSkill, useTutor, type LearnerState } from "@/lib/learn/store";
+import { recordInteraction, recordCorrections, recordSkill, useTutor, type LearnerState } from "@/lib/learn/store";
 import {
   blobToBase64, canRecordAudio, deleteRecording, patchRecording, saveRecording, scoreOf, startAudio, useRecordings,
   type PronFeedback, type RecKind, type Recording,
@@ -236,6 +236,7 @@ function Recorder({ s, target, history }: { s: LearnerState; target: Target; his
       await patchRecording(rec.id, { ai: data });
       setRec({ ...rec, ai: data });
       recordSkill("pronunciation", data.score, 6);
+      recordCorrections((data.corrections ?? []).map((c) => ({ original: c.original, correction: c.corrected, topic: "fala livre", explain: c.explanation })));
     } catch (e) {
       setAiErr((e as Error).message);
     }

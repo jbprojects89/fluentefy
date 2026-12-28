@@ -18,6 +18,8 @@ const Body = z.object({
   media_kind: z.enum(["TEXT", "AUDIO"]).default("TEXT"),
   message: z.string().min(1).max(3000),
   tutor: z.string().max(40).optional(),
+  /** The learner's recurring mistakes, from the mistake notebook. */
+  focus: z.array(z.object({ original: z.string().max(200), correction: z.string().max(200), topic: z.string().max(60) })).max(5).default([]),
   history: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(2000) })).max(12).default([]),
 });
 
@@ -26,7 +28,7 @@ export async function POST(req: Request) {
   if (!parsed.success) return Response.json({ error: "Pedido inválido." }, { status: 400 });
   if (!aiConfigured()) return Response.json({ error: AI_NOT_CONFIGURED }, { status: 503 });
 
-  const { level, lang, mode, channel, scenario, media_kind, message, history, tutor } = parsed.data;
+  const { level, lang, mode, channel, scenario, media_kind, message, history, tutor, focus } = parsed.data;
   const t = tutor ? TUTOR_BY_ID[tutor] : undefined;
   const persona = t && t.lang === lang ? { name: t.name, city: t.city, country: t.country, style: t.style } : undefined;
   const language = LANG_BY_CODE[lang].native === "English" ? "English" : `${LANG_BY_CODE[lang].native} (${LANG_BY_CODE[lang].name})`;
@@ -34,7 +36,7 @@ export async function POST(req: Request) {
     const { output } = await generateText({
       model: tutorModel(),
       output: Output.object({ schema: TutorReply }),
-      system: tutorSystemPrompt(level, { channel, scenario, language, mode, persona }),
+      system: tutorSystemPrompt(level, { channel, scenario, language, mode, persona, focus }),
       messages: [
         ...history,
         { role: "user", content: media_kind === "AUDIO" ? `[audio transcript] ${message}` : message },

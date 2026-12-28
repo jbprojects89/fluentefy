@@ -1,6 +1,6 @@
 // Fluently offline cache: app shell and static assets, network-first for pages.
-const CACHE = "fluently-v1";
-const SHELL = ["/inicio", "/curso", "/flashcards", "/praticar", "/icon-192.png", "/icon-512.png"];
+const CACHE = "fluently-v2";
+const SHELL = ["/inicio", "/curso", "/flashcards", "/erros", "/praticar", "/icon-192.png", "/icon-512.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });

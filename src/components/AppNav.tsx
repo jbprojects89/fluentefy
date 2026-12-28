@@ -27,6 +27,7 @@ const I = {
   hub: "M4 6h16M4 12h16M4 18h10",
   trail: "M4 20h4V10H4v10zm6 0h4V4h-4v16zm6 0h4v-7h-4v7z",
   user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-8 9a8 8 0 0 1 16 0",
+  errors: "M5 3h11l3 3v15H5zM9 10l5 5M14 10l-5 5",
   more: "M5 12h.01M12 12h.01M19 12h.01",
   test: "M12 3a9 9 0 1 0 9 9M12 7v5l3 3",
   cloud: "M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 9.5 4.25 4.25 0 0 0 7 18z",
@@ -41,6 +42,7 @@ export const NAV: { group: string; items: Item[] }[] = [
     { href: "/plano", label: "Plano de estudos", icon: I.plan },
     { href: "/curso", label: "Curso por módulos", icon: I.course },
     { href: "/flashcards", label: "Revisão (flashcards)", icon: I.cards },
+    { href: "/erros", label: "Caderno de erros", icon: I.errors },
     { href: "/praticar", label: "Praticar 5 habilidades", icon: I.practice },
     { href: "/gravacoes", label: "Gravações de pronúncia", icon: I.mic },
   ] },
@@ -142,7 +144,7 @@ function Stats() {
   if (!s || !prefs) return null;
   const xpToday = prefs.xpByDay[today()] ?? 0;
   return (
-    <div className="flex items-center gap-3 text-sm text-muted">
+    <div className="flex items-center gap-2 whitespace-nowrap text-sm text-muted sm:gap-3">
       <span title="Dias seguidos estudando">🔥 <b className="text-ink">{s.streak}</b></span>
       <span title="XP de hoje">⚡ <b className="text-ink">{xpToday}</b></span>
       {s.onboarded && <span className="rounded-md border border-line px-1.5 py-0.5 text-xs font-semibold text-ink">{CEFR_LABEL[s.level]}</span>}
@@ -224,7 +226,7 @@ export function AppNav() {
         <div className="flex h-14 items-center justify-between gap-2 px-4">
           <Link href="/inicio" aria-label="Início" className="flex items-center gap-2">
             <LogoMark size={30} />
-            <span className="text-lg font-black tracking-tight">fluent<span className="text-grad">ly</span></span>
+            <span className="hidden text-lg font-black tracking-tight sm:inline">fluent<span className="text-grad">ly</span></span>
           </Link>
           <div className="flex items-center gap-2">
             <Stats />

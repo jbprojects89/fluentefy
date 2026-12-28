@@ -11,6 +11,7 @@ import { CEFR_LABEL, MODULE_BY_LEVEL } from "@/lib/curriculum";
 import { toggleStudyBlock, usePrefs, useTutor, today, type LearnerState } from "@/lib/learn/store";
 import { TutorBubble } from "@/components/tutor/Tutor";
 import { scenarioForTheme } from "@/lib/learn/scenarios";
+import { dueMistakes, patterns } from "@/lib/learn/mistakes";
 import { dueCards } from "@/lib/learn/srs";
 import { LANG_BY_CODE, THEMES, units } from "@/lib/content";
 
@@ -31,6 +32,8 @@ function Dashboard({ s }: { s: LearnerState }) {
   const lang = LANG_BY_CODE[s.lang];
   const mod = MODULE_BY_LEVEL[s.level];
   const due = dueCards(s.cards, s.reviewLog, now).length;
+  const wrong = dueMistakes(s.mistakes, now).length;
+  const worst = patterns(s.mistakes)[0];
   const xpToday = prefs?.xpByDay[today()] ?? 0;
   const goal = prefs?.dailyGoalXp ?? 50;
   const study = s.study ?? emptyStudy();
@@ -55,7 +58,7 @@ function Dashboard({ s }: { s: LearnerState }) {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="eyebrow">{lang.flag} {lang.name} · {CEFR_LABEL[s.level]} · {mod.name}</p>
-          <h1 className="h1 mt-2">{greeting()}! Vamos aos 30 minutos de hoje.</h1>
+          <h1 className="h1 mt-2">{greeting()}! Vamos aos {planTotal} minutos de hoje.</h1>
         </div>
         <Link href="/idiomas" className="btn-ghost text-sm">+ outro idioma</Link>
       </header>
@@ -89,6 +92,13 @@ function Dashboard({ s }: { s: LearnerState }) {
             <p className="mt-1 text-sm opacity-90">{nextUnit.phrases.length} expressões · diálogo · exercícios · fala · escrita</p>
             <span className="mt-4 inline-flex rounded-xl bg-white px-4 py-2 text-sm font-semibold text-indigo-700">Começar lição →</span>
           </Link>
+
+          {worst && (
+            <Link href="/erros" className="tile block border-coral/40">
+              <p className="font-semibold">🩹 Caderno de erros{wrong > 0 ? ` · ${wrong} para treinar` : ""}</p>
+              <p className="mt-1 text-sm text-muted">Onde você mais tropeça agora: <b className="text-ink">{worst.topic}</b>. {wrong > 0 ? "Treine com as suas próprias frases." : "Tudo treinado por hoje; os erros voltam na hora certa."}</p>
+            </Link>
+          )}
 
           {/* Today's study plan */}
           <section aria-labelledby="plano">
@@ -129,7 +139,7 @@ function Dashboard({ s }: { s: LearnerState }) {
             <h2 id="semana" className="font-semibold">XP da semana</h2>
             <div className="mt-4 flex h-28 items-end gap-2">
               {week.map((w) => (
-                <div key={w.key} className="flex flex-1 flex-col items-center gap-1">
+                <div key={w.key} className="flex h-full flex-1 flex-col items-center gap-1">
                   <div className="flex w-full flex-1 items-end">
                     <div className={`w-full rounded-md ${w.xp >= goal ? "bg-accent" : "bg-accent/40"}`} style={{ height: `${Math.max(4, (w.xp / maxXp) * 100)}%` }} title={`${w.xp} XP`} />
                   </div>

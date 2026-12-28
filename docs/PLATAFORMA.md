@@ -261,3 +261,15 @@ Cada idioma tem pelo menos um professor (inglês e espanhol têm dois, para esco
 Dados dos professores: `src/lib/tutors.ts`. Voz: Web Speech API com o sotaque do professor (`en-US`, `en-GB`, `es-ES`, `es-MX`…), escolhendo voz masculina ou feminina quando o sistema oferece.
 
 **Cobertura garantida:** toda unidade de todos os 8 idiomas tem cena animada e cenário de conversa. O teste `src/lib/content/__tests__/coverage.test.ts` falha se algum idioma ficar com uma unidade incompleta.
+
+---
+
+## Caderno de erros (`/erros`)
+
+Cada resposta errada em exercícios e simulados, e cada correção da IA na conversa, na escrita e na fala livre, vira uma entrada do caderno (`src/lib/learn/mistakes.ts`).
+
+- **Revisão espaçada:** o erro volta 1, 3 e 7 dias depois de cada acerto e é dominado no 4º acerto seguido. Errar de novo volta ao começo.
+- **Treino:** erros de exercício repetem a mesma questão; correções da IA viram "reescreva do jeito certo" ou "monte a frase" com a frase do próprio aluno.
+- **Padrões:** os erros são agrupados por assunto, com link para mais questões do banco quando o assunto existe lá.
+- **Memória do professor:** a conversa envia até 5 erros recorrentes (`focus` em `/api/tutor`) para o professor puxar esses pontos.
+- **Sincronização:** faz parte do perfil do idioma; ao juntar dois aparelhos vale a versão mais recente de cada erro. Limite de 250 entradas.
