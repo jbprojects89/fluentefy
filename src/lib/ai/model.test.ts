@@ -62,6 +62,6 @@ it("throws the last error when both fail, and still tries again next time", asyn
 });
 
 it("does not repeat the backup when it is already the chosen model", () => {
-  vi.stubEnv("TUTOR_MODEL", "gemini-3.5-flash-lite");
+  vi.stubEnv("TUTOR_MODEL", "gemini-3.8-flash");
   expect(attemptsFor("tutor")).toHaveLength(1);
 });

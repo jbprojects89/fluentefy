@@ -7,7 +7,7 @@ import type { LanguageModel } from "ai";
  * - Without it, on Vercel, the same Gemini model is reached through the AI Gateway.
  * Model ids can be overridden per task with the env vars below.
  */
-const DEFAULT_MODEL = "gemini-3.8-flash";
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 
 function gemini(id: string): LanguageModel {
   const bare = id.replace(/^google\//, "");
@@ -18,8 +18,8 @@ function hasGoogleKey(): boolean {
   return Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY);
 }
 
-/** Smaller and faster Gemini, used when the main model does not answer. */
-const BACKUP_MODEL = "gemini-3.5-flash-lite";
+/** Used when the main model does not answer. */
+const BACKUP_MODEL = "gemini-3.8-flash";
 
 /**
  * Per task: the model, how much it thinks (set here, since the default varies by

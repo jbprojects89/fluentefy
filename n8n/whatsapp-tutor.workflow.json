@@ -174,7 +174,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({\n  model: $env.TUTOR_MODEL || 'gemini-3.8-flash',\n  temperature: 0.4,\n  response_format: { type: 'json_object' },\n  messages: [\n    { role: 'system', content: $json.system },\n    { role: 'user', content: $json.user_content }\n  ]\n}) }}",
+        "jsonBody": "={{ JSON.stringify({\n  model: $env.TUTOR_MODEL || 'gemini-3.5-flash-lite',\n  temperature: 0.4,\n  response_format: { type: 'json_object' },\n  messages: [\n    { role: 'system', content: $json.system },\n    { role: 'user', content: $json.user_content }\n  ]\n}) }}",
         "options": {
           "timeout": 60000
         }
