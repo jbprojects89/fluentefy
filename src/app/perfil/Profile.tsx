@@ -82,7 +82,7 @@ export default function Profile() {
         </div>
         <div>
           <p className="text-sm font-medium">Dados</p>
-          <p className="mt-1 text-xs text-muted">Seu progresso fica salvo neste aparelho. A sincronização na nuvem (Supabase) entra quando o banco for ativado.</p>
+          <p className="mt-1 text-xs text-muted">Seu progresso fica salvo neste aparelho e, com a conta conectada, sincroniza com os outros.</p>
           <button className="btn-ghost mt-2 text-sm text-bad" onClick={() => { if (confirm(`Apagar todo o progresso em ${LANG_BY_CODE[s.lang].name}?`)) resetAll(); }}>Recomeçar {LANG_BY_CODE[s.lang].name.toLowerCase()} do zero</button>
         </div>
       </section>

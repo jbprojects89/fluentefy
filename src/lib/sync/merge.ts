@@ -1,6 +1,7 @@
 import { CEFR, type Cefr } from "@/lib/curriculum";
 import type { LearnerState, LevelProgress, LevelStatus, Prefs } from "@/lib/learn/store";
 import type { Card } from "@/lib/learn/srs";
+import { mergeMistakes } from "@/lib/learn/mistakes";
 import type { StudyState } from "@/lib/learn/studyplan";
 
 /**
@@ -77,6 +78,7 @@ export function mergeLearner(newer: LearnerState, older: LearnerState): LearnerS
     lessonsDone: [...new Set([...newer.lessonsDone, ...older.lessonsDone])],
     exams: unionBy(newer.exams, older.exams, (e) => `${e.at}|${e.kind}`).sort((a, b) => b.at - a.at).slice(0, 30),
     study: mergeStudy(newer.study, older.study),
+    mistakes: mergeMistakes(newer.mistakes, older.mistakes),
   };
 }
 

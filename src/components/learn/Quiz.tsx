@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { SKILL_LABEL, normalize, type Question } from "@/lib/content";
+import { SKILL_LABEL, type Question } from "@/lib/content";
+import { sameAnswer } from "@/lib/content/answers";
 import { canRecognize, listenOnce, phraseMatch, stopSpeaking } from "@/lib/learn/speech";
-import { useTutor } from "@/lib/learn/store";
+import { recordAnswer, useTutor } from "@/lib/learn/store";
 import { pick, tutorFor } from "@/lib/tutors";
 import type { LangCode } from "@/lib/content";
 import { TutorAvatar, TutorBubble, tutorSay } from "@/components/tutor/Tutor";
@@ -51,8 +52,10 @@ export function Quiz({
     return <p className="text-sm text-muted">Sem questões para este filtro ainda.</p>;
   }
 
-  async function check(ok: boolean) {
+  async function check(ok: boolean, given: string) {
     setChecked(ok);
+    // Free answers have no right version to train again.
+    if (q.kind !== "speak" || !q.free) recordAnswer(q, ok, given);
     const said = ok ? pick(tutor.lines.right, idx) : pick(tutor.lines.wrong, idx);
     setLine(said);
     stopSpeaking();
@@ -101,7 +104,7 @@ export function Quiz({
       if (!transcript) return setMicErr("Não ouvi nada. Tente de novo, mais perto do microfone.");
       const match = q.free ? Math.min(100, Math.round((transcript.split(/\s+/).length / (q.minWords ?? 4)) * 100)) : phraseMatch(q.answer, transcript);
       setSaid({ text: transcript, match });
-      check(q.free ? transcript.split(/\s+/).filter(Boolean).length >= (q.minWords ?? 4) : match >= 70);
+      check(q.free ? transcript.split(/\s+/).filter(Boolean).length >= (q.minWords ?? 4) : match >= 70, transcript);
     } catch (e) {
       setRec(null);
       setMicErr((e as Error).message === "not-allowed" ? "Permita o uso do microfone no navegador." : "Não deu para gravar agora.");
@@ -149,7 +152,7 @@ export function Quiz({
           {q.options.map((o, i) => {
             const state = checked === null ? (picked === i ? "border-accent" : "") : i === q.answer ? "border-good bg-good/10" : picked === i ? "border-bad bg-bad/10" : "opacity-60";
             return (
-              <button key={i} disabled={checked !== null} onClick={() => { setPicked(i); check(i === q.answer); }} className={`option ${state}`} lang={q.skill === "vocab" && q.targetPrompt ? undefined : lang}>
+              <button key={i} disabled={checked !== null} onClick={() => { setPicked(i); check(i === q.answer, o); }} className={`option ${state}`} lang={q.skill === "vocab" && q.targetPrompt ? undefined : lang}>
                 {o}
               </button>
             );
@@ -158,7 +161,7 @@ export function Quiz({
       )}
 
       {q.kind === "type" && (
-        <form className="mt-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (checked === null && typed.trim()) check(normalize(typed) === normalize(q.answer)); }}>
+        <form className="mt-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (checked === null && typed.trim()) check(sameAnswer(typed, q.answer, q.skill === "listening" ? "" : lang), typed.trim()); }}>
           <input lang={lang} className="input" value={typed} onChange={(e) => setTyped(e.target.value)} disabled={checked !== null} placeholder="Digite sua resposta" autoFocus aria-label="Sua resposta" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
           {checked === null && <button className="btn-primary" disabled={!typed.trim()}>Checar</button>}
         </form>
@@ -177,7 +180,7 @@ export function Quiz({
             ))}
           </div>
           {checked === null && (
-            <button className="btn-primary mt-3" disabled={order.length !== q.words.length} onClick={() => check(normalize(order.map((i) => q.words[i]).join(" ")) === normalize(q.answer))}>Checar</button>
+            <button className="btn-primary mt-3" disabled={order.length !== q.words.length} onClick={() => { const given = order.map((i) => q.words[i]).join(" "); check(sameAnswer(given, q.answer, lang), given); }}>Checar</button>
           )}
         </div>
       )}
@@ -197,8 +200,8 @@ export function Quiz({
                 <p className="text-muted">Este navegador não reconhece fala. Diga em voz alta, ouça o modelo e avalie você mesmo.</p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <button className="btn-ghost" onClick={() => speak(q.answer, { rate: 0.85 })}>🔊 Ouvir modelo</button>
-                  <button className="btn-ghost" onClick={() => check(true)}>Falei certo</button>
-                  <button className="btn-ghost" onClick={() => check(false)}>Preciso treinar</button>
+                  <button className="btn-ghost" onClick={() => check(true, "")}>Falei certo</button>
+                  <button className="btn-ghost" onClick={() => check(false, "")}>Preciso treinar</button>
                 </div>
               </div>
             )

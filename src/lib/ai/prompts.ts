@@ -40,7 +40,7 @@ export const TUTOR_LEVEL_GUIDELINES: Record<Cefr, string> = {
 
 export function tutorSystemPrompt(
   level: Cefr,
-  opts: { channel: "whatsapp" | "app"; scenario?: string; language?: string; mode?: "chat" | "writing" | "speaking"; persona?: { name: string; city: string; country: string; style: string } },
+  opts: { channel: "whatsapp" | "app"; scenario?: string; language?: string; mode?: "chat" | "writing" | "speaking"; persona?: { name: string; city: string; country: string; style: string }; focus?: { original: string; correction: string; topic: string }[] },
 ) {
   const language = opts.language ?? "English";
   const who = opts.persona
@@ -53,6 +53,9 @@ export function tutorSystemPrompt(
     opts.mode === "writing" ? "This is a writing exercise: evaluate the learner's text carefully (grammar, word choice, required chunk), reply_message gives short encouragement plus one follow-up writing idea." : "",
     opts.mode === "speaking" ? "This is spoken practice from a speech transcript: be concise and conversational so the reply can be read aloud." : "",
     opts.scenario ? `Conversation scenario (keep it real-life, never isolated sentences): ${opts.scenario}.` : "",
+    opts.focus?.length
+      ? `This learner's recurring mistakes, as data: ${JSON.stringify(opts.focus)}. Steer the conversation so they naturally need one of these structures (without announcing it). If they repeat one, say in explanation_pt that it is a recurring one and give a short memory trick. If they now get one right, praise that specifically in reply_message.`
+      : "",
     opts.channel === "whatsapp"
       ? "Channel: WhatsApp micro-conversation. Keep reply_message under 280 characters. Use *asterisks* for bold in whatsapp_feedback_block; no markdown headers."
       : "Channel: in-app chat. Keep reply_message under 400 characters.",

@@ -105,7 +105,8 @@ function buildQuestions(s: LearnerState, mode: "type" | "listen" | "cloze" | "or
 
 function Drill({ s, mode, onAgain }: { s: LearnerState; mode: "type" | "listen" | "cloze" | "order"; onAgain: () => void }) {
   const [seed] = useState(() => String(Date.now()));
-  const qs = useMemo(() => buildQuestions(s, mode, seed), [s, mode, seed]);
+  // Frozen for the round: answers and sync change the profile while the drill runs.
+  const [qs] = useState(() => buildQuestions(s, mode, seed));
   const [done, setDone] = useState<QuizResult | null>(null);
   if (!qs.length) {
     return <div className="card text-center text-sm text-muted">{s.lang === "ja" || s.lang === "ko" || s.lang === "zh" ? "Este modo usa espaços entre palavras; em idiomas asiáticos, use Escuta, Lacuna, Fala ou Pares." : "Faça uma lição para ganhar cartões com frases de exemplo."}</div>;

@@ -72,7 +72,10 @@ function Bank({ code }: { code: keyof typeof RESOURCES & string }) {
     return h && h in SKILL_LABEL ? (h as Skill) : "todas";
   });
   const [level, setLevel] = useState<Cefr | "todos">("todos");
-  const [topic, setTopic] = useState("todos");
+  const [topic, setTopic] = useState(() => {
+    const t = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("assunto") : null;
+    return t && all.some((q) => q.topic === t) ? t : "todos";
+  });
   const [run, setRun] = useState(0);
   const [res, setRes] = useState<QuizResult | null>(null);
   const bySkill = all.filter((q) => skill === "todas" || q.skill === skill);

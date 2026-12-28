@@ -4,7 +4,8 @@ import { useState } from "react";
 import type { Cefr } from "@/lib/curriculum";
 import type { TutorReply } from "@/lib/ai/contracts";
 import { normalize } from "@/lib/content";
-import { recordInteraction, recordSkill, useTutor } from "@/lib/learn/store";
+import { RULE_LABEL } from "@/lib/learn/mistakes";
+import { recordCorrections, recordInteraction, recordSkill, useTutor } from "@/lib/learn/store";
 import { tutorFor } from "@/lib/tutors";
 import type { LangCode } from "@/lib/content";
 import { TutorBubble, tutorSay } from "@/components/tutor/Tutor";
@@ -34,6 +35,7 @@ export function WritingBox({ lang, level, prompt, mustUse, minWords = 3 }: { lan
       setAi(r);
       tutorSay(tutor, r.correction_feedback.errors.length ? (r.correction_feedback.native_phrasing || tutor.lines.almost) : tutor.lines.right[0]);
       recordSkill("writing", r.correction_feedback.accuracy_score, 10);
+      recordCorrections(r.correction_feedback.errors.map((e) => ({ ...e, topic: RULE_LABEL[e.rule_tag], explain: e.explanation_pt })));
       recordInteraction({ newVocab: r.new_vocab_items, origin: "MANUAL" });
     } catch (e) {
       const used = mustUse ? normalize(text).includes(normalize(mustUse)) : true;
