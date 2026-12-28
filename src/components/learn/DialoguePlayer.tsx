@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Dialogue } from "@/lib/content";
 import { LANG_BY_CODE, type LangCode } from "@/lib/content";
-import { canRecognize, listenOnce, phraseMatch, speak, stopSpeaking, useSpeechPulse } from "@/lib/learn/speech";
+import { canRecognize, listenOnce, phraseMatch, speak, stopSpeaking } from "@/lib/learn/speech";
 import { Character } from "@/components/tutor/Character";
 import { lookFor, type Look } from "@/lib/tutors";
 import { recordSkill } from "@/lib/learn/store";
@@ -36,11 +36,10 @@ function looksFor(a: string, b: string) {
 }
 
 function Avatar({ name, look, talking, listening }: { name: string; look: Look; talking: boolean; listening?: boolean }) {
-  const pulse = useSpeechPulse();
   return (
     <div className={`flex flex-col items-center transition-transform duration-300 ${talking ? "scale-110" : "scale-100 opacity-85"}`}>
       <div className="h-28 w-24 sm:h-40 sm:w-32">
-        <Character look={look} talking={talking} mood={listening ? "listening" : "idle"} mouth={talking ? 0.4 + ((pulse * 37) % 60) / 100 : 0} size={128} />
+        <Character look={look} talking={talking} mood={listening ? "listening" : "idle"} size={128} />
       </div>
       <span className="mt-1 rounded-full bg-white/85 px-2 py-0.5 text-xs font-semibold text-gray-800">{name}</span>
     </div>
