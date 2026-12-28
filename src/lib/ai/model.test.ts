@@ -1,22 +1,67 @@
-import { expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { generateText } from "ai";
-import { CAREFUL, FAST, LONG } from "./model";
+import { attemptsFor, type AiTask } from "./model";
 
-it.each([
-  ["FAST", FAST, "low"],
-  ["CAREFUL", CAREFUL, "medium"],
-  ["LONG", LONG, "medium"],
-])("%s sends its thinking level to Gemini", async (_name, settings, level) => {
-  let sent: { generationConfig?: { thinkingConfig?: { thinkingLevel?: string } } } = {};
-  const google = createGoogleGenerativeAI({
-    apiKey: "test",
-    fetch: async (_url, init) => {
-      sent = JSON.parse(String(init?.body));
-      return Response.json({ candidates: [{ content: { parts: [{ text: "ok" }] }, finishReason: "STOP" }] });
-    },
-  });
-  const { text } = await generateText({ model: google("gemini-4-hydrogen"), prompt: "hi", ...settings });
-  expect(text).toBe("ok");
-  expect(sent.generationConfig?.thinkingConfig?.thinkingLevel).toBe(level);
+beforeEach(() => {
+  vi.resetModules();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+const MAX: Record<AiTask, number> = { tutor: 60_000, pronunciation: 60_000, placement: 60_000, ingest: 120_000 };
+
+it.each(Object.entries(MAX) as [AiTask, number][])("%s fits both attempts in the route limit", (task, max) => {
+  const total = attemptsFor(task).reduce((sum, a) => sum + a.settings.timeout, 0);
+  expect(total).toBeLessThan(max);
+});
+
+it("sends the thinking level to Gemini for both models", async () => {
+  for (const { id, settings } of attemptsFor("tutor")) {
+    let sent: { generationConfig?: { thinkingConfig?: { thinkingLevel?: string } } } = {};
+    const google = createGoogleGenerativeAI({
+      apiKey: "test",
+      fetch: async (_url, init) => {
+        sent = JSON.parse(String(init?.body));
+        return Response.json({ candidates: [{ content: { parts: [{ text: "ok" }] }, finishReason: "STOP" }] });
+      },
+    });
+    await generateText({ prompt: "hi", ...settings, model: google(id) });
+    expect(sent.generationConfig?.thinkingConfig?.thinkingLevel).toBe("low");
+  }
+});
+
+it("uses the backup, then skips the failed model for five minutes", async () => {
+  vi.useFakeTimers();
+  const { withBackup, attemptsFor: attempts } = await import("./model");
+  const [main, backup] = attempts("tutor").map((a) => a.settings.timeout);
+  const tried: number[] = [];
+  const call = async ({ timeout }: { timeout: number }) => {
+    tried.push(timeout);
+    if (timeout === main) throw new Error("slow");
+    return "ok";
+  };
+  expect(await withBackup("tutor", call)).toBe("ok");
+  expect(await withBackup("tutor", call)).toBe("ok");
+  expect(tried).toEqual([main, backup, backup]);
+  vi.advanceTimersByTime(5 * 60_000 + 1);
+  await withBackup("tutor", call);
+  expect(tried.slice(3)).toEqual([main, backup]);
+});
+
+it("throws the last error when both fail, and still tries again next time", async () => {
+  const { withBackup } = await import("./model");
+  const call = vi.fn().mockRejectedValue(new Error("down"));
+  await expect(withBackup("tutor", call)).rejects.toThrow("down");
+  await expect(withBackup("tutor", call)).rejects.toThrow("down");
+  expect(call).toHaveBeenCalledTimes(4);
+});
+
+it("does not repeat the backup when it is already the chosen model", () => {
+  vi.stubEnv("TUTOR_MODEL", "gemini-3.5-flash-lite");
+  expect(attemptsFor("tutor")).toHaveLength(1);
 });

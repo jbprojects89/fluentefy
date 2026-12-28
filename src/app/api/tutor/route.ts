@@ -2,7 +2,7 @@ import { generateText, Output } from "ai";
 import { z } from "zod";
 import { TutorReply, CefrSchema } from "@/lib/ai/contracts";
 import { tutorSystemPrompt } from "@/lib/ai/prompts";
-import { FAST, AI_NOT_CONFIGURED, AI_NO_CREDIT, aiConfigured, isQuotaError, tutorModel } from "@/lib/ai/model";
+import { AI_NOT_CONFIGURED, AI_NO_CREDIT, aiConfigured, isQuotaError, withBackup } from "@/lib/ai/model";
 import { LANG_BY_CODE } from "@/lib/content/languages";
 import { LANG_CODES } from "@/lib/content/types";
 import { TUTOR_BY_ID } from "@/lib/tutors";
@@ -33,16 +33,15 @@ export async function POST(req: Request) {
   const persona = t && t.lang === lang ? { name: t.name, city: t.city, country: t.country, style: t.style } : undefined;
   const language = LANG_BY_CODE[lang].native === "English" ? "English" : `${LANG_BY_CODE[lang].native} (${LANG_BY_CODE[lang].name})`;
   try {
-    const { output } = await generateText({
-      model: tutorModel(),
-      ...FAST,
+    const { output } = await withBackup("tutor", (settings) => generateText({
+      ...settings,
       output: Output.object({ schema: TutorReply }),
       system: tutorSystemPrompt(level, { channel, scenario, language, mode, persona, focus }),
       messages: [
         ...history,
         { role: "user", content: media_kind === "AUDIO" ? `[audio transcript] ${message}` : message },
       ],
-    });
+    }));
     return Response.json(output);
   } catch (err) {
     console.error("tutor failed", err);

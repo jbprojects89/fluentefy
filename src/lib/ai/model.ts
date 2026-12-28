@@ -18,19 +18,58 @@ function hasGoogleKey(): boolean {
   return Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY);
 }
 
-export const tutorModel = () => gemini(process.env.TUTOR_MODEL ?? DEFAULT_MODEL);
-export const ingestModel = () => gemini(process.env.INGEST_MODEL ?? DEFAULT_MODEL);
-export const placementModel = () => gemini(process.env.PLACEMENT_MODEL ?? DEFAULT_MODEL);
+/** Smaller and faster Gemini, used when the main model does not answer. */
+const BACKUP_MODEL = "gemini-3.5-flash-lite";
 
 /**
- * Call settings per kind of task. Gemini 4 Hydrogen thinks at `high` when no level
- * is given, more than a chat reply needs, so every call sets its level.
- * `timeout` stays under the route's `maxDuration`: the learner gets a "try again"
- * message instead of a request killed by the platform.
+ * Per task: the model, how much it thinks (Gemini 4 Hydrogen uses `high` when no level
+ * is given) and how long the main and the backup model may take. The two limits add up
+ * to less than the route's `maxDuration`, so the learner always gets an answer or a
+ * "try again" message.
  */
-export const FAST = { reasoning: "low", timeout: 45_000 } as const;
-export const CAREFUL = { reasoning: "medium", timeout: 55_000 } as const;
-export const LONG = { reasoning: "medium", timeout: 110_000 } as const;
+const TASKS = {
+  tutor: { env: "TUTOR_MODEL", reasoning: "low", limits: [18_000, 35_000] },
+  pronunciation: { env: "TUTOR_MODEL", reasoning: "low", limits: [22_000, 33_000] },
+  placement: { env: "PLACEMENT_MODEL", reasoning: "medium", limits: [25_000, 30_000] },
+  ingest: { env: "INGEST_MODEL", reasoning: "medium", limits: [60_000, 50_000] },
+} as const;
+export type AiTask = keyof typeof TASKS;
+
+/** What each attempt passes to `generateText`. */
+export interface Attempt {
+  id: string;
+  settings: { model: LanguageModel; reasoning: "low" | "medium"; timeout: number; maxRetries: number };
+}
+
+/** The main model and then the backup. No SDK retries: they hide the real error behind the timeout. */
+export function attemptsFor(task: AiTask): Attempt[] {
+  const { env, reasoning, limits } = TASKS[task];
+  const ids = [...new Set([process.env[env] || DEFAULT_MODEL, BACKUP_MODEL])];
+  return ids.map((id, i) => ({ id, settings: { model: gemini(id), reasoning, timeout: limits[i], maxRetries: 0 } }));
+}
+
+/** Models that just failed, and until when to skip them, so not every message waits for the limit. */
+const resting = new Map<string, number>();
+const REST_MS = 5 * 60_000;
+
+/** Runs `call` with the main model and, if it fails or takes too long, with the backup. */
+export async function withBackup<T>(task: AiTask, call: (settings: Attempt["settings"]) => Promise<T>): Promise<T> {
+  const all = attemptsFor(task);
+  const awake = all.filter((a) => (resting.get(a.id) ?? 0) <= Date.now());
+  let last: unknown;
+  for (const { id, settings } of awake.length ? awake : all) {
+    try {
+      const result = await call(settings);
+      resting.delete(id);
+      return result;
+    } catch (err) {
+      console.error(`${task}: ${id} failed`, err);
+      resting.set(id, Date.now() + REST_MS);
+      last = err;
+    }
+  }
+  throw last;
+}
 
 /**
  * On Vercel the AI Gateway authenticates with the deployment's OIDC token,
