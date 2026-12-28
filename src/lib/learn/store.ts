@@ -516,6 +516,17 @@ export function toggleStudyBlock(date: string, id: string) {
   });
 }
 
+/** Marks a whole day of the plan as done, or clears it (weekly checklist). */
+export function setStudyDay(date: string, ids: string[], on: boolean) {
+  update((s0) => {
+    const s = withStudy(s0, (st) => {
+      const done = { ...st.done, [date]: on ? [...new Set([...(st.done[date] ?? []), ...ids])] : [] };
+      return { ...st, done: Object.fromEntries(Object.keys(done).sort().slice(-120).map((k) => [k, done[k]])) };
+    });
+    return on && date === today() ? bumpXp(touchStreak(s), 5) : s;
+  });
+}
+
 export function saveDiary(entry: DiaryEntry) {
   update((s) => {
     const next = withStudy(s, (st) => ({ ...st, diary: [entry, ...st.diary.filter((e) => e.date !== entry.date)].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 400) }));

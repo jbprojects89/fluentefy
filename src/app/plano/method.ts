@@ -154,6 +154,7 @@ export const SOURCES = [
   { label: "ABC Fluent: perguntas e respostas do nível 0", url: "https://www.youtube.com/watch?v=PAHdby3qRdE" },
   { label: "Canal da Juliana de Camargo no YouTube", url: "https://www.youtube.com/@juliana.decamargo" },
   { label: "Rotina corrida? Plano de estudos para ser fluente (30 min por dia)", url: "https://www.youtube.com/watch?v=it8wpl_qykk" },
+  { label: "Se eu estivesse no inglês básico, faria isso por 90 dias (base do desafio)", url: "https://www.youtube.com/watch?v=7i_TRuOVhfU" },
   { label: "Como começar a estudar um idioma (organize-se do jeito certo)", url: "https://www.youtube.com/watch?v=dOPp4kIRe5E" },
   { label: "Método CAIZ, o curso completo dela (pago)", url: "https://julianadecamargo.com/metodocaiz/" },
 ];
