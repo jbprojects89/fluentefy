@@ -35,14 +35,14 @@ it("sends the thinking level to Gemini for both models", async () => {
   }
 });
 
-it("uses the backup, then skips the failed model for five minutes", async () => {
+it("uses the backup, then skips a model that hung for five minutes", async () => {
   vi.useFakeTimers();
   const { withBackup, attemptsFor: attempts } = await import("./model");
   const [main, backup] = attempts("tutor").map((a) => a.settings.timeout);
   const tried: number[] = [];
   const call = async ({ timeout }: { timeout: number }) => {
     tried.push(timeout);
-    if (timeout === main) throw new Error("slow");
+    if (timeout === main) throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
     return "ok";
   };
   expect(await withBackup("tutor", call)).toBe("ok");
@@ -51,6 +51,20 @@ it("uses the backup, then skips the failed model for five minutes", async () => 
   vi.advanceTimersByTime(5 * 60_000 + 1);
   await withBackup("tutor", call);
   expect(tried.slice(3)).toEqual([main, backup]);
+});
+
+it("tries the main model again on the next message after a quick refusal", async () => {
+  const { withBackup, attemptsFor: attempts } = await import("./model");
+  const [main, backup] = attempts("tutor").map((a) => a.settings.timeout);
+  const tried: number[] = [];
+  const call = async ({ timeout }: { timeout: number }) => {
+    tried.push(timeout);
+    if (timeout === main) throw new Error("This model is currently experiencing high demand.");
+    return "ok";
+  };
+  await withBackup("tutor", call);
+  await withBackup("tutor", call);
+  expect(tried).toEqual([main, backup, main, backup]);
 });
 
 it("throws the last error when both fail, and still tries again next time", async () => {

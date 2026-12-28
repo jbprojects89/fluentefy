@@ -13,6 +13,7 @@ async function ping({ id, settings }: Attempt) {
     const { output } = await generateText({
       ...settings,
       timeout: 40_000,
+      maxRetries: 0, // show the real error instead of retrying
       output: Output.object({ schema: TutorReply }),
       system: tutorSystemPrompt("A2", { channel: "app", language: "Español (Espanhol)", mode: "chat", focus: [{ original: "yo va", correction: "yo fui", topic: "tempos verbais" }] }),
       prompt: "Ayer yo va a la playa con mi amigos.",
