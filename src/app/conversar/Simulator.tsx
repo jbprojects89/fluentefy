@@ -19,6 +19,14 @@ const uid = () => Math.random().toString(36).slice(2);
 const postSystem = (text: string) => addChat([{ id: uid(), role: "tutor", system: true, text, at: Date.now() }]);
 type Mode = "chat" | "voz" | "whatsapp";
 
+/** Speech recognition error codes, in words the learner can act on. */
+function micErrorText(code: string): string {
+  if (/not-allowed|service-not-allowed/.test(code)) return "O navegador bloqueou o microfone. Libere o microfone para este site e tente de novo.";
+  if (code === "audio-capture") return "Não encontrei um microfone neste aparelho.";
+  if (code === "network") return "O reconhecimento de voz precisa de internet. Confira a conexão e tente de novo.";
+  return "Não consegui usar o microfone. Tente de novo ou escreva a mensagem no Chat.";
+}
+
 /** WhatsApp-style formatting: *bold* and _italic_, rendered as text (no HTML injection). */
 function WaText({ text }: { text: string }) {
   const parts = text.split(/(\*[^*\n]+\*|_[^_\n]+_)/g);
@@ -51,6 +59,7 @@ function Chat({ s }: { s: LearnerState }) {
   const scenario = SCENARIOS.find((x) => x.id === scenarioId)?.scenario ?? "";
   const [busy, setBusy] = useState(false);
   const [rec, setRec] = useState<null | { stop: () => void }>(null);
+  const [micError, setMicError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [autoVoice, setAutoVoice] = useState(true);
   const [autoVoiceChat, setAutoVoiceChat] = useState(false);
@@ -83,6 +92,7 @@ function Chat({ s }: { s: LearnerState }) {
     const userMsg: ChatMessage = { id: uid(), role: "user", text: message.trim(), media, at: Date.now() };
     addChat([userMsg]);
     setText("");
+    setMicError(null);
     setBusy(true);
     const history = s.chat.filter((m) => !m.system).slice(-8).map((m) => ({ role: m.role === "user" ? ("user" as const) : ("assistant" as const), content: m.text.slice(0, 2000) }));
     try {
@@ -120,19 +130,24 @@ function Chat({ s }: { s: LearnerState }) {
   async function mic() {
     if (rec) return rec.stop();
     stopSpeaking();
+    setMicError(null);
     try {
       const r = listenOnce();
       setRec(r);
       const { transcript, confidence, seconds } = await r.result;
       setRec(null);
       if (transcript) send(transcript, "AUDIO", { clarity: Math.round(confidence * 100), seconds: Math.min(seconds, 60) });
-    } catch {
+      else setMicError("Não ouvi nada. Toque no microfone, fale e toque de novo para enviar.");
+    } catch (e) {
       setRec(null);
+      setMicError(micErrorText((e as Error).message));
     }
   }
 
   const wa = mode === "whatsapp";
   const lastTutor = [...s.chat].reverse().find((m) => m.role === "tutor" && !m.system);
+  const lastMessage = s.chat.at(-1);
+  const voiceWarning = lastMessage?.system && lastMessage.text.startsWith("⚠️") ? lastMessage.text : null;
   const mood: Mood = rec ? "listening" : busy ? "thinking" : lastTutor?.details ? (lastTutor.details.errors.length ? "concerned" : "happy") : "idle";
 
   return (
@@ -175,6 +190,8 @@ function Chat({ s }: { s: LearnerState }) {
               {lastTutor.details.errors.map((e, i) => <p key={i}><s className="text-bad">{e.original}</s> → <b className="text-good">{e.correction}</b> · <span className="text-muted">{e.explanation_pt}</span></p>)}
             </div>
           )}
+          {/* In voice mode the chat is hidden, so its last warning is shown here. */}
+          {!busy && !rec && (micError ?? voiceWarning) && <p role="alert" className="mt-3 max-w-lg text-sm text-bad">{micError ?? voiceWarning}</p>}
           {canRecognize() ? (
             <button onClick={mic} disabled={busy} className={`mt-8 grid h-20 w-20 place-items-center rounded-full text-3xl text-white shadow-lg ${rec ? "bg-bad" : "brand-grad"}`} aria-label={rec ? "Parar e enviar" : "Falar"}>
               {rec ? "■" : "🎤"}
@@ -226,6 +243,7 @@ function Chat({ s }: { s: LearnerState }) {
             ))}
             {busy && <div className="h-8 w-16 animate-pulse rounded-2xl bg-line" aria-label="Tutor digitando" />}
           </div>
+          {micError && <p role="alert" className="px-4 py-2 text-sm text-bad">{micError}</p>}
           <form className={`flex gap-2 p-3 ${wa ? "bg-[#f0f2f5] dark:bg-[#202c33]" : "border-t border-line"}`} onSubmit={(e) => { e.preventDefault(); send(text, "TEXT"); }}>
             <input lang={s.lang} value={text} onChange={(e) => setText(e.target.value)} className="input flex-1" placeholder={`Escreva em ${lang.name.toLowerCase()} (ou em português, se travar)`} aria-label="Mensagem" />
             {canRecognize() && (

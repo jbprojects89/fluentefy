@@ -33,7 +33,7 @@ Documento de referência da plataforma: arquitetura, matriz curricular, método,
 |---|---|---|
 | Front | Next.js 16 + Tailwind 4, PWA instalável | Uma base para web e celular; deploy automático a cada push |
 | Estado do aluno | `localStorage` (`src/lib/learn/store.ts`) com o mesmo formato das tabelas | Funciona offline e sem login hoje; a sincronização com o Supabase reaproveita as formas |
-| IA | AI SDK 7 + Google Gemini (`gemini-3.5-flash-lite`, com `gemini-3.8-flash` de reserva; chave `GOOGLE_GENERATIVE_AI_API_KEY`), saída estruturada validada por Zod | Um contrato só para app e n8n; troca de modelo por variável (`TUTOR_MODEL`, `INGEST_MODEL`) |
+| IA | AI SDK 7 + Google Gemini (`gemini-3.5-flash-lite`, com outros três modelos Gemini de reserva; chave `GOOGLE_GENERATIVE_AI_API_KEY`), saída estruturada validada por Zod | Um contrato só para app e n8n; troca de modelo por variável (`TUTOR_MODEL`, `INGEST_MODEL`) |
 | Dados | Supabase Postgres com RLS | Regras de progresso numa função transacional, à prova de evento duplicado |
 | Automação | n8n | Webhook do WhatsApp, transcrição, LLM e envio sem servidor próprio |
 | Voz no app | Web Speech API (síntese e reconhecimento) | Custo zero; Chrome, Edge e Safari |

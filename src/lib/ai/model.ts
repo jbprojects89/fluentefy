@@ -18,20 +18,23 @@ function hasGoogleKey(): boolean {
   return Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY);
 }
 
-/** Used when the main model does not answer. */
-const BACKUP_MODEL = "gemini-3.8-flash";
+/**
+ * Tried in this order when the chosen model does not answer. Google refuses calls per
+ * model when demand is high (503), so another model often works at the same moment.
+ */
+const BACKUP_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite", "gemini-3.8-flash"];
 
 /**
- * Per task: the model, how much it thinks (set here, since the default varies by
- * model) and how long the main and the backup model may take. The two limits add up
- * to less than the route's `maxDuration`, so the learner always gets an answer or a
- * "try again" message.
+ * Per task: the model, how much it thinks (set here, since the default varies by model),
+ * how long one model may take, and how long all of them may take together. The total is
+ * under the route's `maxDuration`, so the learner always gets an answer or a "try again"
+ * message.
  */
 const TASKS = {
-  tutor: { env: "TUTOR_MODEL", reasoning: "low", limits: [30_000, 22_000] },
-  pronunciation: { env: "TUTOR_MODEL", reasoning: "low", limits: [30_000, 25_000] },
-  placement: { env: "PLACEMENT_MODEL", reasoning: "medium", limits: [30_000, 25_000] },
-  ingest: { env: "INGEST_MODEL", reasoning: "medium", limits: [60_000, 50_000] },
+  tutor: { env: "TUTOR_MODEL", reasoning: "low", each: 20_000, total: 54_000 },
+  pronunciation: { env: "TUTOR_MODEL", reasoning: "low", each: 25_000, total: 54_000 },
+  placement: { env: "PLACEMENT_MODEL", reasoning: "medium", each: 25_000, total: 54_000 },
+  ingest: { env: "INGEST_MODEL", reasoning: "medium", each: 50_000, total: 100_000 },
 } as const;
 export type AiTask = keyof typeof TASKS;
 
@@ -41,36 +44,49 @@ export interface Attempt {
   settings: { model: LanguageModel; reasoning: "low" | "medium"; timeout: number; maxRetries: number };
 }
 
-/** The main model and then the backup. Retries cover Google's quick "high demand" refusals (503), within the limit. */
+/** The chosen model and then the backups. No SDK retries: `withBackup` goes to the next model instead. */
 export function attemptsFor(task: AiTask): Attempt[] {
-  const { env, reasoning, limits } = TASKS[task];
-  const ids = [...new Set([process.env[env] || DEFAULT_MODEL, BACKUP_MODEL])];
-  return ids.map((id, i) => ({ id, settings: { model: gemini(id), reasoning, timeout: limits[i], maxRetries: i === 0 ? 2 : 1 } }));
+  const { env, reasoning, each } = TASKS[task];
+  const ids = [...new Set([process.env[env] || DEFAULT_MODEL, ...BACKUP_MODELS])];
+  return ids.map((id) => ({ id, settings: { model: gemini(id), reasoning, timeout: each, maxRetries: 0 } }));
 }
 
 /** Models that just hung, and until when to skip them, so not every message waits for the limit. */
 const resting = new Map<string, number>();
 const REST_MS = 5 * 60_000;
+const PAUSE_MS = 2_000;
+/** Less time than this is not enough for an answer. */
+const MIN_MS = 3_000;
 
-/** A model that refuses quickly may answer the next message; one that hangs is not worth the wait. */
+/** A model that refuses quickly may answer the next call; one that hangs is not worth the wait. */
 function isTimeout(err: unknown): boolean {
   return /timeout|timed out/i.test(`${(err as Error)?.name} ${(err as Error)?.message}`);
 }
 
-/** Runs `call` with the main model and, if it fails or takes too long, with the backup. */
+/** Runs `call` with one model after the other, in up to four rounds, until one answers or the time is up. */
 export async function withBackup<T>(task: AiTask, call: (settings: Attempt["settings"]) => Promise<T>): Promise<T> {
+  const deadline = Date.now() + TASKS[task].total;
+  const left = () => deadline - Date.now();
   const all = attemptsFor(task);
-  const awake = all.filter((a) => (resting.get(a.id) ?? 0) <= Date.now());
+  const awake = () => all.filter((a) => (resting.get(a.id) ?? 0) <= Date.now());
   let last: unknown;
-  for (const { id, settings } of awake.length ? awake : all) {
-    try {
-      const result = await call(settings);
-      resting.delete(id);
-      return result;
-    } catch (err) {
-      console.error(`${task}: ${id} failed`, err);
-      if (isTimeout(err)) resting.set(id, Date.now() + REST_MS);
-      last = err;
+  for (let round = 0; round < 4; round++) {
+    if (round > 0) {
+      if (isQuotaError(last) || left() < PAUSE_MS * round + MIN_MS) break;
+      await new Promise((r) => setTimeout(r, PAUSE_MS * round));
+    }
+    const models = awake();
+    for (const { id, settings } of models.length ? models : all) {
+      if (left() < MIN_MS) break;
+      try {
+        const result = await call({ ...settings, timeout: Math.min(settings.timeout, left()) });
+        resting.delete(id);
+        return result;
+      } catch (err) {
+        console.error(`${task}: ${id} failed`, err);
+        if (isTimeout(err)) resting.set(id, Date.now() + REST_MS);
+        last = err;
+      }
     }
   }
   throw last;
