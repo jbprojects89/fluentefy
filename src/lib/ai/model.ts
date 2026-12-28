@@ -23,6 +23,16 @@ export const ingestModel = () => gemini(process.env.INGEST_MODEL ?? DEFAULT_MODE
 export const placementModel = () => gemini(process.env.PLACEMENT_MODEL ?? DEFAULT_MODEL);
 
 /**
+ * Call settings per kind of task. Gemini 4 Hydrogen thinks at `high` when no level
+ * is given, more than a chat reply needs, so every call sets its level.
+ * `timeout` stays under the route's `maxDuration`: the learner gets a "try again"
+ * message instead of a request killed by the platform.
+ */
+export const FAST = { reasoning: "low", timeout: 45_000 } as const;
+export const CAREFUL = { reasoning: "medium", timeout: 55_000 } as const;
+export const LONG = { reasoning: "medium", timeout: 110_000 } as const;
+
+/**
  * On Vercel the AI Gateway authenticates with the deployment's OIDC token,
  * which arrives per request, so the environment variable may be absent at
  * module load.

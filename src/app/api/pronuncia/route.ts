@@ -1,7 +1,7 @@
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import { CefrSchema } from "@/lib/ai/contracts";
-import { AI_NOT_CONFIGURED, AI_NO_CREDIT, aiConfigured, isQuotaError, tutorModel } from "@/lib/ai/model";
+import { FAST, AI_NOT_CONFIGURED, AI_NO_CREDIT, aiConfigured, isQuotaError, tutorModel } from "@/lib/ai/model";
 import { LANG_BY_CODE } from "@/lib/content/languages";
 import { LANG_CODES } from "@/lib/content/types";
 
@@ -53,6 +53,7 @@ export async function POST(req: Request) {
   try {
     const { output } = await generateText({
       model: tutorModel(),
+      ...FAST,
       output: Output.object({ schema: Feedback }),
       system: [
         `You are a kind, precise ${language} pronunciation coach for Brazilian learners at CEFR ${level}.`,
