@@ -7,7 +7,7 @@ import type { LanguageModel } from "ai";
  * - Without it, on Vercel, the same Gemini model is reached through the AI Gateway.
  * Model ids can be overridden per task with the env vars below.
  */
-const DEFAULT_MODEL = "gemini-4-hydrogen";
+const DEFAULT_MODEL = "gemini-3.8-flash";
 
 function gemini(id: string): LanguageModel {
   const bare = id.replace(/^google\//, "");
@@ -22,8 +22,8 @@ function hasGoogleKey(): boolean {
 const BACKUP_MODEL = "gemini-3.5-flash-lite";
 
 /**
- * Per task: the model, how much it thinks (Gemini 4 Hydrogen uses `high` when no level
- * is given) and how long the main and the backup model may take. The two limits add up
+ * Per task: the model, how much it thinks (set here, since the default varies by
+ * model) and how long the main and the backup model may take. The two limits add up
  * to less than the route's `maxDuration`, so the learner always gets an answer or a
  * "try again" message.
  */
