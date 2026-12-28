@@ -80,6 +80,12 @@ O exame final só é liberado quando **os cinco marcos** são atingidos; a promo
 
 Métodos comprovados que sustentam as frentes: repetição espaçada, recuperação ativa (lembrar antes de ver a resposta), input compreensível (i+1, pela densidade lexical), output com feedback corretivo imediato, shadowing, prática distribuída em blocos curtos e ofensiva diária.
 
+### Planos de estudo e treino "Criar e falar"
+
+- **Três planos** em `/plano` (`PLAN_STYLE` em `src/lib/learn/studyplan.ts`): *Aprendizagem natural* (ouvir, repetir em vários tons e usar; gramática só a partir do B1), *Criar e falar* (produção quase todo dia) e *4 pilares* (o plano original). Os três usam os mesmos minutos, dia de descanso e gatilhos. Plano salvo sem `style` continua sendo o de 4 pilares.
+- **`/criar`** (`src/lib/learn/create.ts`): quatro expressões do nível passam por ouvir e atuar, lembrar em 5 segundos, criar a sua frase (corrigida pela IA) e contar a mesma história 3 vezes. A primeira tentativa do desafio conta na repetição espaçada; as correções vão para o caderno de erros.
+- **Fontes:** `src/app/plano/method.ts` guarda os métodos com a força da evidência e o link de cada estudo, e as ideias das aulas gratuitas do canal ABC Fluent (creditado, sem afiliação e sem cópia de aulas).
+
 ---
 
 ## 4. Contratos JSON e diretrizes de IA

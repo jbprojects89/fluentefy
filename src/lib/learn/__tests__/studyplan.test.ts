@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { chairMinutes, consistency, dayPlan, emptyStudy, mondayOf, weekPlan, ymd, MINUTE_OPTIONS, type PlanConfig } from "@/lib/learn/studyplan";
+import { CEFR } from "@/lib/curriculum";
+import { chairMinutes, consistency, dayPlan, emptyStudy, mondayOf, weekPlan, ymd, MINUTE_OPTIONS, PHASES, type PlanConfig } from "@/lib/learn/studyplan";
 import { mergeStudy } from "@/lib/sync/merge";
 
 const cfg = (minutes: PlanConfig["minutes"], restDay: number | null = null): PlanConfig => ({
@@ -67,5 +68,34 @@ describe("study plan", () => {
     expect(m.config?.minutes).toBe(45);
     expect(m.done["2026-12-14"].sort()).toEqual(["review", "vocab"]);
     expect(m.diary.map((d) => d.date)).toEqual(["2026-12-15", "2026-12-14"]);
+  });
+});
+
+describe("natural and create plans", () => {
+  const styles = ["natural", "create"] as const;
+  it("keep the chosen minutes, the daily habits and unique blocks, at every level", () => {
+    for (const style of styles) for (const level of CEFR) for (const m of MINUTE_OPTIONS) for (let i = 0; i < 7; i++) {
+      const blocks = dayPlan({ ...cfg(m), style }, level, day(i));
+      const ids = blocks.map((b) => b.id);
+      expect(chairMinutes(blocks)).toBe(m);
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(ids).toEqual(expect.arrayContaining(["vocab", "review", "speak"]));
+    }
+  });
+
+  it("natural leaves grammar out until B1", () => {
+    const has = (level: "PRE_A1" | "A2" | "B1") => weekPlan({ ...cfg(60), style: "natural" }, level, day(0)).some((d) => d.blocks.some((b) => b.pillar === "grammar"));
+    expect([has("PRE_A1"), has("A2"), has("B1")]).toEqual([false, false, true]);
+  });
+
+  it("both have the learner create sentences during the week, even at 15 minutes", () => {
+    for (const style of styles) for (const level of CEFR) {
+      const ids = weekPlan({ ...cfg(15), style }, level, day(0)).flatMap((d) => d.blocks.map((b) => b.id));
+      expect(ids).toContain("create");
+    }
+  });
+
+  it("every level is in exactly one phase", () => {
+    expect(PHASES.flatMap((p) => p.levels)).toEqual([...CEFR]);
   });
 });

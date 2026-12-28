@@ -8,6 +8,9 @@
  * - Free hands (queues, bus): flashcard reviews.
  * - Consistency over intensity: a 5-minute minimum day, never miss twice,
  *   implementation intentions ("after X, I do Y") and a weekly review.
+ * Two other weeks share the same time budget: "natural" (sound and real scenes
+ * first, grammar later; inspired by ABC Fluent's free lessons) and "create"
+ * (own sentences, real tasks and retelling almost every day).
  * Pure functions only: the store keeps the state, pages render it.
  */
 import { CEFR, type Cefr } from "@/lib/curriculum";
@@ -35,7 +38,33 @@ export const MODE: Record<Mode, { label: string; hint: string }> = {
 export const MINUTE_OPTIONS = [15, 30, 45, 60, 90] as const;
 export type Minutes = (typeof MINUTE_OPTIONS)[number];
 
+/** pillars: the 4-pillar week; natural: listen, repeat, act out, grammar later; create: produce every day. */
+export type PlanStyle = "pillars" | "natural" | "create";
+
+export const PLAN_STYLE: Record<PlanStyle, { icon: string; label: string; short: string; week: string }> = {
+  natural: {
+    icon: "🌱",
+    label: "Aprendizagem natural",
+    short: "Ouvir muito, repetir em vários tons e usar logo, como na língua materna. A gramática entra a partir do B1. Bom para começar do zero.",
+    week: "Primeiro o ouvido e a boca, depois a regra. Cenas reais, repetição com emoção e frases suas se alternam na semana, e a gramática só entra a partir do B1.",
+  },
+  create: {
+    icon: "💬",
+    label: "Criar e falar",
+    short: "Quase todo dia você cria frases suas, resolve uma situação real e reconta a mesma história. Bom para quem entende, mas trava na hora de falar.",
+    week: "Quase todo dia pede que você produza: frases suas, uma situação real com o professor, um texto curto ou uma história recontada. O que sair errado volta no caderno de erros.",
+  },
+  pillars: {
+    icon: "🏛️",
+    label: "4 pilares",
+    short: "Vocabulário, gramática, pronúncia e fala divididos na semana. Bom para quem gosta de estrutura e regras desde o início.",
+    week: "",
+  },
+};
+
 export interface PlanConfig {
+  /** Missing in plans made before the styles existed: the 4-pillar week. */
+  style?: PlanStyle;
   minutes: Minutes;
   /** 0 = Sunday … 6 = Saturday; null = no rest day. */
   restDay: number | null;
@@ -164,10 +193,79 @@ function extraBlock(weekday: number, minutes: number, level: Cefr): Block | null
     : { id: "listen", pillar: "input", mode: "chair", minutes, title: "Listening e ditado", what: "Ouça frases em 3 velocidades e faça ditados.", href: "/praticar/listening" };
 }
 
+type Activity = "scene" | "create" | "dictation" | "readaloud" | "talk" | "sounds" | "fun" | "grammar" | "write" | "mistakes" | "retell";
+
+const ACTIVITY: Record<Activity, Omit<Block, "minutes" | "mode">> = {
+  scene: { id: "scene", pillar: "input", title: "Cena real: ouvir, imitar, atuar", what: "Assista uma vez só para entender. Na segunda, legenda no idioma. Na terceira, faça um dos papéis imitando o ritmo e a emoção.", href: "/videos" },
+  create: { id: "create", pillar: "speaking", title: "Criar frases suas", what: "Quatro blocos: repita em três tons, diga em 5 segundos sem olhar, escreva uma frase da sua vida e conte em voz alta.", href: "/criar" },
+  dictation: { id: "dictation", pillar: "input", title: "Ouvir e escrever de ouvido", what: "Ouça a frase, escreva sem olhar e só então confira. O que você não ouviu é o que precisa repetir.", href: "/praticar/listening" },
+  readaloud: { id: "readaloud", pillar: "input", title: "Ler junto e reescrever de memória", what: "Leia em voz alta junto com o áudio. Depois feche o texto e escreva um parágrafo do que lembra.", href: "/praticar/reading" },
+  talk: { id: "talk", pillar: "speaking", title: "Situação real com o professor", what: "Escolha um cenário com objetivo (pedir, resolver, convencer) e vá até o fim. Leia as correções no final.", href: "/conversar" },
+  sounds: { id: "sounds", pillar: "pron", title: "Sons e ritmo", what: "Um som difícil por vez: ouça, repita aumentando a velocidade e grave para comparar.", href: "/praticar/pronuncia" },
+  fun: { id: "fun", pillar: "input", title: "Dia de se divertir no idioma", what: "Música, série ou vídeo de que você gosta, com legenda no idioma. Cante, imite uma fala e guarde 3 expressões.", href: "/biblioteca" },
+  grammar: { id: "grammar", pillar: "grammar", title: "A regra por trás do que você já fala", what: "Escolha uma regra que já apareceu nas suas frases, entenda o porquê e crie 3 exemplos seus.", href: "/biblioteca?aba=questoes&habilidade=grammar" },
+  write: { id: "write", pillar: "writing", title: "Um parágrafo seu, corrigido", what: "Escreva sobre o seu dia ou uma opinião, peça correção e reescreva a versão certa sem olhar.", href: "/praticar/writing" },
+  mistakes: { id: "mistakes", pillar: "review", title: "Consertar seus próprios erros", what: "Reescreva as frases que você errou. Tentar corrigir sozinho antes de ver a resposta fixa mais.", href: "/erros" },
+  retell: { id: "retell", pillar: "speaking", title: "Contar a mesma história de novo", what: "Grave uma história curta, ouça, e conte outra vez com menos pausas. Compare com a gravação anterior.", href: "/gravacoes" },
+};
+
+/** [focus, extra] for each weekday, Sunday first. The extra only shows in plans of 45 minutes or more. */
+function producingWeek(style: "natural" | "create", level: Cefr): [Activity, Activity][] {
+  if (style === "create") {
+    const input: Activity = lvl(level) >= 2 ? "readaloud" : "dictation";
+    return [["retell", "fun"], ["create", "scene"], ["talk", "mistakes"], ["create", input], ["talk", "sounds"], ["create", "scene"], ["write", "mistakes"]];
+  }
+  if (lvl(level) <= 1) return [["fun", "scene"], ["scene", "create"], ["create", "dictation"], ["dictation", "talk"], ["create", "scene"], ["scene", "talk"], ["sounds", "create"]];
+  if (lvl(level) === 2) return [["fun", "retell"], ["scene", "create"], ["create", "talk"], ["readaloud", "mistakes"], ["create", "dictation"], ["talk", "scene"], ["sounds", "create"]];
+  return [["fun", "retell"], ["scene", "talk"], ["create", "readaloud"], ["grammar", "mistakes"], ["talk", "write"], ["readaloud", "create"], ["retell", "sounds"]];
+}
+
+function producingDay(style: "natural" | "create", config: PlanConfig, level: Cefr, weekday: number): Block[] {
+  const { vocab, focus, extra } = split(config.minutes);
+  const [a, b] = producingWeek(style, level)[weekday];
+  const chair = (x: Activity, minutes: number): Block => ({ ...ACTIVITY[x], mode: "chair", minutes });
+  const small = config.minutes >= 60 ? 10 : 5;
+  return [
+    {
+      id: "vocab", pillar: "vocab", mode: "chair", minutes: vocab,
+      title: "Blocos novos, em ordem",
+      what: "Siga a próxima lição do curso sem pular: o vocabulário é cumulativo. Aprenda frases inteiras, ligadas a uma cena da sua vida, e repita a lição se ainda não saiu fácil.",
+      href: "/curso",
+    },
+    chair(a, focus),
+    ...(extra ? [chair(b, extra)] : []),
+    {
+      id: "review", pillar: "review", mode: "free", minutes: small,
+      title: "Lembrar antes de ver",
+      what: `${config.anchors.free ? `Quando ${config.anchors.free.toLowerCase()}: ` : ""}revise os cartões do dia dizendo a resposta em voz alta antes de virar.`,
+      href: "/flashcards",
+    },
+    {
+      id: "speak", pillar: "speaking", mode: "busy", minutes: small,
+      title: style === "natural" ? "Repetir em vários tons" : "Narrar o que está fazendo",
+      what: `${config.anchors.busy ? `Enquanto ${config.anchors.busy.toLowerCase()}: ` : ""}${style === "natural"
+        ? "diga as frases do dia com alegria, raiva, carinho e pressa, até saírem sem pensar."
+        : "conte em voz alta o que está fazendo e o que vai fazer depois. Travou numa palavra? Explique de outro jeito e siga."}`,
+      href: "/gravacoes",
+    },
+  ];
+}
+
+export interface Phase { title: string; levels: Cefr[]; focus: string; next: string }
+
+/** The road ahead in the producing plans: what changes as the level goes up. */
+export const PHASES: Phase[] = [
+  { title: "Ouvir e repetir", levels: ["PRE_A1", "A1"], focus: "Frases curtas inteiras, muita repetição e pronúncia. Sem estudar regra.", next: "Avance quando conseguir se apresentar e pedir algo sem ler." },
+  { title: "Frases suas", levels: ["A2"], focus: "Trocar pedaços das frases que você já sabe e falar da sua vida. Ler junto com o áudio.", next: "Avance quando contar o seu dia de ontem em 1 minuto." },
+  { title: "Contar histórias", levels: ["B1", "B2"], focus: "Recontar, opinar e resolver situações. Agora a gramática explica o que você já usa.", next: "Avance quando defender uma opinião por 2 minutos sem travar." },
+  { title: "Viver no idioma", levels: ["C1", "C2"], focus: "Séries, livros e trabalho no idioma, com atenção a tom, humor e precisão.", next: "Aqui o objetivo é manter o contato todos os dias." },
+];
+
 /** Everything planned for one day. */
 export function dayPlan(config: PlanConfig, level: Cefr, date: Date): Block[] {
   const weekday = date.getDay();
   if (config.restDay === weekday) return minimumDay();
+  if (config.style === "natural" || config.style === "create") return producingDay(config.style, config, level, weekday);
   const { vocab, focus, extra } = split(config.minutes);
   const words = lvl(level) >= 3 ? "5 a 8" : "3 a 5";
   const ex = extraBlock(weekday, extra, level);

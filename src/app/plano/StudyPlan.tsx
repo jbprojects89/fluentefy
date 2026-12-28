@@ -8,10 +8,10 @@ import { LANG_BY_CODE } from "@/lib/content";
 import { saveDiary, saveWeeklyReview, setPlanConfig, toggleStudyBlock, today, type LearnerState } from "@/lib/learn/store";
 import { useRecordings } from "@/lib/learn/recordings";
 import {
-  MINUTE_OPTIONS, MODE, PILLAR, WEEKDAYS, consistency, dayPlan, emptyStudy, minimumDay, mondayOf, totalMinutes, weekPlan, weekSummary, ymd,
-  type Block, type DiaryEntry, type Minutes, type Mode, type PlanConfig, type StudyState,
+  MINUTE_OPTIONS, MODE, PHASES, PILLAR, PLAN_STYLE, WEEKDAYS, consistency, dayPlan, emptyStudy, minimumDay, mondayOf, totalMinutes, weekPlan, weekSummary, ymd,
+  type Block, type DiaryEntry, type Minutes, type Mode, type PlanConfig, type PlanStyle, type StudyState,
 } from "@/lib/learn/studyplan";
-import { METHOD, SOURCES } from "./method";
+import { EVIDENCE, LOW_VALUE, METHOD, NATURAL, SOURCES, STRENGTH } from "./method";
 
 type Tab = "hoje" | "semana" | "diario" | "metodo";
 
@@ -40,7 +40,7 @@ function Plan({ s }: { s: LearnerState }) {
     <main className="mx-auto w-full max-w-6xl px-4 py-6 lg:px-8 lg:py-10">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="eyebrow">{lang.flag} {lang.name} · {CEFR_LABEL[s.level]} · {study.config.minutes} min de foco por dia</p>
+          <p className="eyebrow">{lang.flag} {lang.name} · {CEFR_LABEL[s.level]} · {PLAN_STYLE[study.config.style ?? "pillars"].label} · {study.config.minutes} min de foco por dia</p>
           <h1 className="h1 mt-2">Plano de estudos</h1>
           {study.config.goal && <p className="mt-1 text-muted">🎯 {study.config.goal}</p>}
         </div>
@@ -67,6 +67,8 @@ function Plan({ s }: { s: LearnerState }) {
 
 function Setup({ initial, onDone }: { initial: PlanConfig | null; onDone: () => void }) {
   const [minutes, setMinutes] = useState<Minutes>(initial?.minutes ?? 30);
+  // New plans suggest the natural week; plans that already exist keep what they had.
+  const [style, setStyle] = useState<PlanStyle>(initial ? (initial.style ?? "pillars") : "natural");
   const [restDay, setRestDay] = useState<number | null>(initial?.restDay ?? null);
   const [goal, setGoal] = useState(initial?.goal ?? "");
   const [why, setWhy] = useState(initial?.why ?? "");
@@ -76,14 +78,27 @@ function Setup({ initial, onDone }: { initial: PlanConfig | null; onDone: () => 
 
   function save(e: React.FormEvent) {
     e.preventDefault();
-    setPlanConfig({ minutes, restDay, goal: goal.trim(), why: why.trim(), anchors: { chair: chair.trim(), busy: busy.trim(), free: free.trim() }, createdAt: initial?.createdAt ?? today() });
+    setPlanConfig({ style, minutes, restDay, goal: goal.trim(), why: why.trim(), anchors: { chair: chair.trim(), busy: busy.trim(), free: free.trim() }, createdAt: initial?.createdAt ?? today() });
     onDone();
   }
 
   return (
     <form onSubmit={save} className="mt-6 space-y-6">
       <fieldset className="card">
-        <legend className="font-semibold">1. Quanto tempo de foco total você tem por dia?</legend>
+        <legend className="font-semibold">1. Que plano combina com você?</legend>
+        <p className="mt-1 text-sm text-muted">Dá para trocar quando quiser, sem perder o diário nem a sequência.</p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          {(Object.keys(PLAN_STYLE) as PlanStyle[]).map((k) => (
+            <button type="button" key={k} onClick={() => setStyle(k)} aria-pressed={style === k} className={`tile flex flex-col text-left ${style === k ? "border-accent bg-soft" : ""}`}>
+              <span className="block font-semibold">{PLAN_STYLE[k].icon} {PLAN_STYLE[k].label}</span>
+              <span className="mt-1 block text-sm text-muted">{PLAN_STYLE[k].short}</span>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset className="card">
+        <legend className="font-semibold">2. Quanto tempo de foco total você tem por dia?</legend>
         <p className="mt-1 text-sm text-muted">Tempo sentado, concentrado, sem celular. Revisão e fala acontecem fora dele, nos “tempos mortos” do dia.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {MINUTE_OPTIONS.map((m) => (
@@ -94,7 +109,7 @@ function Setup({ initial, onDone }: { initial: PlanConfig | null; onDone: () => 
       </fieldset>
 
       <fieldset className="card">
-        <legend className="font-semibold">2. Quer um dia de descanso?</legend>
+        <legend className="font-semibold">3. Quer um dia de descanso?</legend>
         <p className="mt-1 text-sm text-muted">No dia de descanso o plano vira o mínimo: 5 minutos de flashcards e uma frase em voz alta.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" onClick={() => setRestDay(null)} aria-pressed={restDay === null} className={`chip ${restDay === null ? "chip-on" : ""}`}>Sem descanso</button>
@@ -105,7 +120,7 @@ function Setup({ initial, onDone }: { initial: PlanConfig | null; onDone: () => 
       </fieldset>
 
       <fieldset className="card space-y-3">
-        <legend className="font-semibold">3. Sua meta e o seu motivo</legend>
+        <legend className="font-semibold">4. Sua meta e o seu motivo</legend>
         <label className="block text-sm">O que você quer conseguir fazer com o idioma?
           <input className="input mt-1" value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="Ex.: conduzir uma reunião em inglês até dezembro" maxLength={140} />
         </label>
@@ -116,7 +131,7 @@ function Setup({ initial, onDone }: { initial: PlanConfig | null; onDone: () => 
       </fieldset>
 
       <fieldset className="card space-y-3">
-        <legend className="font-semibold">4. Prenda o estudo a algo que você já faz</legend>
+        <legend className="font-semibold">5. Prenda o estudo a algo que você já faz</legend>
         <p className="text-sm text-muted">Planos do tipo “depois de X, eu faço Y” são muito mais cumpridos do que “vou estudar mais”.</p>
         <Anchor label="Depois de…, eu sento e estudo (foco total)" value={chair} set={setChair} placeholder="tomar o café da manhã" mode="chair" />
         <Anchor label="Enquanto…, eu falo sozinho em voz alta" value={busy} set={setBusy} placeholder="tomo banho" mode="busy" />
@@ -246,10 +261,11 @@ function Week({ s, config, study }: { s: LearnerState; config: PlanConfig; study
   const [now] = useState(() => new Date());
   const days = useMemo(() => weekPlan(config, s.level, now), [config, s.level, now]);
   const todayKey = ymd(now);
+  const style = config.style ?? "pillars";
   return (
     <>
       <p className="max-w-3xl text-sm text-muted">
-        Todo dia tem vocabulário novo (o pilar que limita todos os outros), revisão nos tempos livres e fala em voz alta. O foco do dia gira entre gramática, pronúncia{["B1", "B2", "C1", "C2"].includes(s.level) ? ", escuta e leitura" : ""} e um dia livre com conteúdo de que você gosta.
+        {style !== "pillars" ? PLAN_STYLE[style].week : <>Todo dia tem vocabulário novo (o pilar que limita todos os outros), revisão nos tempos livres e fala em voz alta. O foco do dia gira entre gramática, pronúncia{["B1", "B2", "C1", "C2"].includes(s.level) ? ", escuta e leitura" : ""} e um dia livre com conteúdo de que você gosta.</>}
       </p>
       <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         {days.map((d) => {
@@ -272,6 +288,25 @@ function Week({ s, config, study }: { s: LearnerState; config: PlanConfig; study
           );
         })}
       </div>
+      {style !== "pillars" && (
+        <section className="mt-8" aria-labelledby="fases">
+          <h2 id="fases" className="font-semibold">O caminho pela frente</h2>
+          <p className="mt-1 text-sm text-muted">A semana muda sozinha quando o seu nível sobe.</p>
+          <ol className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            {PHASES.map((p, i) => {
+              const here = p.levels.includes(s.level);
+              return (
+                <li key={p.title} className={`card p-4 ${here ? "border-accent" : ""}`} aria-current={here ? "step" : undefined}>
+                  <p className="text-xs text-muted">{p.levels.map((l) => CEFR_LABEL[l]).join(" e ")}{here && " · você está aqui"}</p>
+                  <h3 className="mt-1 font-semibold">{i + 1}. {p.title}</h3>
+                  <p className="mt-1 text-sm">{p.focus}</p>
+                  <p className="mt-2 text-sm text-muted">{p.next}</p>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
     </>
   );
 }
@@ -376,9 +411,34 @@ function Method() {
   return (
     <div className="max-w-4xl">
       <p className="text-muted">
-        Um curso ensina <i>o que</i> estudar. Este guia é sobre <i>como</i> estudar, com base nas aulas gratuitas da professora Juliana de Camargo no YouTube e na ciência da aprendizagem. O plano acima já aplica tudo isso.
+        Um curso ensina <i>o que</i> estudar. Este guia é sobre <i>como</i> estudar, com base nas aulas gratuitas das professoras Juliana de Camargo e Sendi (ABC Fluent) no YouTube e em pesquisas sobre aprendizagem de idiomas.
       </p>
-      <div className="mt-6 grid gap-4 md:grid-cols-2">
+
+      <h2 className="mt-8 text-xl font-bold">O que a pesquisa mostra que funciona</h2>
+      <p className="mt-1 text-sm text-muted">Cada método tem a força da evidência, onde ele está no app e o estudo original (em inglês).</p>
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        {EVIDENCE.map((m) => (
+          <section key={m.title} className="card flex flex-col">
+            <p className={`text-xs font-semibold ${m.strength === "strong" ? "text-good" : "text-muted"}`}>{STRENGTH[m.strength]}</p>
+            <h3 className="mt-1 font-semibold">{m.icon} {m.title}</h3>
+            <p className="mt-2 flex-1 text-sm text-muted">{m.body}</p>
+            <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+              <Link href={m.href} className="font-medium text-accent">{m.cta} →</Link>
+              <a href={m.source.url} target="_blank" rel="noopener noreferrer" className="text-muted underline">{m.source.label} ↗</a>
+            </p>
+          </section>
+        ))}
+      </div>
+      <p className="mt-4 rounded-2xl border border-line p-4 text-sm"><b>O que rende pouco:</b> {LOW_VALUE}</p>
+
+      <h2 className="mt-8 text-xl font-bold">Aprendizagem natural</h2>
+      <p className="mt-1 text-sm text-muted">Ideias das aulas abertas do canal ABC Fluent, usadas no plano “Aprendizagem natural” e no treino “Criar e falar”.</p>
+      <ul className="mt-3 grid gap-3 md:grid-cols-2">
+        {NATURAL.map((n) => <li key={n.title} className="card p-4 text-sm"><b>{n.title}</b><span className="mt-1 block text-muted">{n.body}</span></li>)}
+      </ul>
+
+      <h2 className="mt-8 text-xl font-bold">Como organizar o estudo</h2>
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
         {METHOD.map((m) => (
           <section key={m.title} className="card">
             <h2 className="font-semibold">{m.icon} {m.title}</h2>
@@ -394,7 +454,7 @@ function Method() {
       </div>
       <section className="mt-6 rounded-2xl border border-line p-5 text-sm">
         <h2 className="font-semibold">Fontes e créditos</h2>
-        <p className="mt-1 text-muted">As ideias de organização (4 pilares, os três tempos do dia, diário de estudo) vêm das aulas abertas da Juliana de Camargo. O Fluently não tem relação com ela nem com o curso dela, o Método CAIZ; para ir mais fundo, vá direto à fonte.</p>
+        <p className="mt-1 text-muted">As ideias de organização (4 pilares, os três tempos do dia, diário de estudo) vêm das aulas abertas da Juliana de Camargo. O Fluently não tem relação com ela nem com o curso dela, o Método CAIZ; para ir mais fundo, vá direto à fonte. As ideias de aprendizagem natural vêm dos vídeos gratuitos do canal ABC Fluent, da professora Sendi, com quem o Fluently também não tem relação. Nenhuma aula foi copiada: o canal ensina inglês, e vale assistir junto.</p>
         <ul className="mt-3 space-y-1">
           {SOURCES.map((x) => (
             <li key={x.url}><a href={x.url} target="_blank" rel="noopener noreferrer" className="text-accent">{x.label} ↗</a></li>

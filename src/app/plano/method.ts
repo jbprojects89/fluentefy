@@ -75,7 +75,83 @@ export const METHOD: { icon: string; title: string; body: string; do: string[]; 
   },
 ];
 
+export type Strength = "strong" | "good" | "early";
+export const STRENGTH: Record<Strength, string> = {
+  strong: "Evidência forte",
+  good: "Evidência boa",
+  early: "Promissor, estudos pequenos",
+};
+
+/** Language-learning methods with published evidence. Every claim follows the linked study's abstract. */
+export const EVIDENCE: { icon: string; title: string; strength: Strength; body: string; href: string; cta: string; source: { label: string; url: string } }[] = [
+  {
+    icon: "🎯", title: "Tentar lembrar antes de ver", strength: "strong",
+    body: "Testar a si mesmo foi uma das duas técnicas com nota máxima entre dez avaliadas. Por isso o cartão pede a resposta antes, e o desafio dos 5 segundos esconde a frase.",
+    href: "/flashcards", cta: "Revisar", source: { label: "Dunlosky e outros, 2013", url: "https://pubmed.ncbi.nlm.nih.gov/26173288/" },
+  },
+  {
+    icon: "📆", title: "Espaçar as revisões", strength: "strong",
+    body: "Em 48 experimentos com 3.411 alunos de idiomas, espaçar teve efeito de médio a grande, e intervalos maiores ganharam no longo prazo.",
+    href: "/flashcards", cta: "Revisar", source: { label: "Kim e Webb, 2022", url: "https://onlinelibrary.wiley.com/doi/10.1111/lang.12479" },
+  },
+  {
+    icon: "✍️", title: "Criar frases suas com a palavra nova", strength: "good",
+    body: "Tarefas que exigem mais envolvimento, como escrever uma frase própria, ensinam mais vocabulário do que só encontrar a palavra num texto.",
+    href: "/criar", cta: "Criar frases", source: { label: "Yanagisawa e Webb, 2021", url: "https://doi.org/10.1111/lang.12444" },
+  },
+  {
+    icon: "🩹", title: "Receber correção e consertar sozinho", strength: "strong",
+    body: "Em 15 estudos em sala de aula, a correção teve efeito duradouro, maior quando o aluno é levado a se corrigir do que quando só ouve a forma certa.",
+    href: "/erros", cta: "Caderno de erros", source: { label: "Lyster e Saito, 2010", url: "https://eric.ed.gov/?id=EJ892626" },
+  },
+  {
+    icon: "🧳", title: "Usar o idioma para resolver algo real", strength: "good",
+    body: "Aprender por tarefas (pedir, combinar, resolver) superou o ensino tradicional. Uma revisão mais rigorosa dos mesmos estudos achou efeito menor que o original, mas ainda positivo.",
+    href: "/conversar", cta: "Escolher situação", source: { label: "Xuan e outros, 2022", url: "https://doi.org/10.1177/13621688221131127" },
+  },
+  {
+    icon: "👄", title: "Treinar pronúncia com retorno", strength: "strong",
+    body: "Em 86 pesquisas, o treino de pronúncia teve efeito grande, maior quando dura mais tempo e quando o aluno recebe retorno.",
+    href: "/gravacoes", cta: "Gravar", source: { label: "Lee, Jang e Plonsky, 2015", url: "https://eric.ed.gov/?id=EJ1067987" },
+  },
+  {
+    icon: "🎬", title: "Vídeo com legenda no idioma", strength: "strong",
+    body: "Legenda no idioma que você estuda, e não em português, teve efeito grande na compreensão e no vocabulário, em qualquer nível.",
+    href: "/videos", cta: "Ver cenas", source: { label: "Montero Perez e outros, 2013", url: "https://www.sciencedirect.com/science/article/pii/S0346251X13001012" },
+  },
+  {
+    icon: "📖", title: "Ler muito, e fácil", strength: "good",
+    body: "Ler bastante no seu nível, por prazer, teve efeito médio em 34 estudos.",
+    href: "/praticar/reading", cta: "Ler", source: { label: "Nakanishi, 2015", url: "https://eric.ed.gov/?id=EJ1052150" },
+  },
+  {
+    icon: "🔁", title: "Contar a mesma história mais de uma vez", strength: "early",
+    body: "Repetir a mesma fala aumenta a fluência. Como a pressa também repete os erros, aqui a correção vem antes de contar de novo.",
+    href: "/criar", cta: "Contar 3 vezes", source: { label: "Boers, 2014", url: "https://eric.ed.gov/?id=EJ1047012" },
+  },
+  {
+    icon: "🎧", title: "Shadowing: repetir junto com o áudio", strength: "early",
+    body: "Ajuda a acompanhar fala rápida, e uma revisão recente indica ganho também na pronúncia.",
+    href: "/praticar/speaking", cta: "Repetir junto", source: { label: "Whitworth, 2025", url: "https://www.tandfonline.com/doi/full/10.1080/29984475.2025.2546827" },
+  },
+];
+
+export const LOW_VALUE =
+  "reler e sublinhar. São os hábitos mais comuns e os que menos ajudam, segundo a mesma revisão de 2013. Imagem mental sozinha também ficou no grupo fraco, então aqui ela só acompanha a repetição e a fala.";
+
+export const NATURAL = [
+  { title: "Fale antes de estudar a regra", body: "Você falava português certo antes de aprender gramática na escola. No começo, repita frases inteiras; a explicação vem depois." },
+  { title: "Idioma é música", body: "Repita com alegria, raiva, carinho e pressa. De tanto ouvir a forma certa, a errada passa a soar estranha." },
+  { title: "Blocos, não palavras soltas", body: "Ligue cada frase a uma cena, uma pessoa ou um sentimento seu, sem traduzir palavra por palavra." },
+  { title: "Desafio dos 5 segundos", body: "Diga a frase antes de ela aparecer. Não saiu? Ouça de novo e repita, sem pressa de passar para a próxima." },
+  { title: "Siga a ordem", body: "O vocabulário é cumulativo. Pular lição parece ganhar tempo, mas abre buracos." },
+  { title: "Um pouco todo dia", body: "De 40 minutos a 1 hora por dia é a sugestão da professora Sendi. Menos também conta, se for todo dia." },
+];
+
 export const SOURCES = [
+  { label: "Canal ABC Fluent no YouTube (inglês)", url: "https://www.youtube.com/@ABCFluent" },
+  { label: "ABC Fluent: como estudar inglês", url: "https://www.youtube.com/watch?v=tvyaEsXdOsU" },
+  { label: "ABC Fluent: perguntas e respostas do nível 0", url: "https://www.youtube.com/watch?v=PAHdby3qRdE" },
   { label: "Canal da Juliana de Camargo no YouTube", url: "https://www.youtube.com/@juliana.decamargo" },
   { label: "Rotina corrida? Plano de estudos para ser fluente (30 min por dia)", url: "https://www.youtube.com/watch?v=it8wpl_qykk" },
   { label: "Como começar a estudar um idioma (organize-se do jeito certo)", url: "https://www.youtube.com/watch?v=dOPp4kIRe5E" },
