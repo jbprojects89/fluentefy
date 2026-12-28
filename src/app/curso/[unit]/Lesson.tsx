@@ -9,8 +9,18 @@ import { SpeakItem } from "@/components/learn/SpeakItem";
 import { WritingBox } from "@/components/learn/WritingBox";
 import { CEFR_LABEL } from "@/lib/curriculum";
 import { LANG_BY_CODE, THEMES, pack, pickQuestions, units, type ThemeId } from "@/lib/content";
-import { addCards, completeLesson, recordSkill, type LearnerState } from "@/lib/learn/store";
-import { speak } from "@/lib/learn/speech";
+import { addCards, completeLesson, recordSkill, useTutor, type LearnerState } from "@/lib/learn/store";
+import { scenarioForTheme } from "@/lib/learn/scenarios";
+import { TutorBubble, tutorSay } from "@/components/tutor/Tutor";
+
+/** What the tutor says (in Portuguese) when each step opens. */
+const STEP_INTRO = [
+  "Ouça cada expressão comigo e repita em voz alta. Toque em mim para ouvir de novo.",
+  "Assista à cena. Depois ative “Interpretar” e faça um dos papéis com o microfone.",
+  "Agora é com você: eu corrijo cada resposta e explico o erro.",
+  "Fale as frases. Se faltar alguma palavra, eu repito devagar.",
+  "Escreva uma frase sua. Eu corrijo e mostro como um nativo diria.",
+];
 
 const STEPS = ["Vocabulário", "Cena", "Exercícios", "Fala", "Escrita"] as const;
 
@@ -24,6 +34,9 @@ function View({ s, theme }: { s: LearnerState; theme: ThemeId }) {
   const unit = units(s.lang).find((u) => u.theme === theme);
   const scene = pack(s.lang).dialogues.find((d) => d.theme === theme);
   const [step, setStep] = useState(0);
+  const tutor = useTutor();
+  const speak = (text: string, o: { rate?: number } = {}) => tutorSay(tutor, text, o);
+  const talk = scenarioForTheme(theme);
   const [quizPct, setQuizPct] = useState<number | null>(null);
   const [finished, setFinished] = useState(false);
   const [seed] = useState(() => `${theme}-${Date.now()}`);
@@ -38,7 +51,8 @@ function View({ s, theme }: { s: LearnerState; theme: ThemeId }) {
     );
   }
 
-  const speakItems = unit.phrases.filter((p) => p.ex).slice(0, 3);
+  const withEx = unit.phrases.filter((p) => p.ex);
+  const speakItems = (withEx.length ? withEx.map((p) => ({ text: p.ex!, pt: p.exPt })) : unit.phrases.map((p) => ({ text: p.t, pt: p.pt }))).slice(0, 3);
   const writingChunk = unit.phrases[Math.min(1, unit.phrases.length - 1)];
 
   function finish() {
@@ -50,12 +64,15 @@ function View({ s, theme }: { s: LearnerState; theme: ThemeId }) {
   if (finished) {
     return (
       <main className="mx-auto max-w-xl px-4 py-16 text-center">
-        <p className="text-6xl">🎉</p>
-        <h1 className="h1 mt-4">Lição concluída!</h1>
+        <TutorBubble tutor={tutor} mood="cheer" tone="good" say={tutor.lines.done} autoSpeak size={110} className="mx-auto max-w-md text-left">
+          <p>Você terminou {t.label.toLowerCase()}. As expressões já estão no seu baralho.</p>
+        </TutorBubble>
+        <h1 className="h1 mt-6">Lição concluída! 🎉</h1>
         <p className="mt-2 text-muted">+30 XP · {unit.phrases.length} expressões entraram no seu baralho de revisão.</p>
         {quizPct !== null && <p className="mt-1 text-muted">Exercícios: {quizPct}% de acerto.</p>}
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link href="/flashcards" className="btn-primary">Revisar flashcards</Link>
+          <Link href={`/conversar?cenario=${talk.id}`} className="btn-ghost">Conversar com {tutor.name}</Link>
           <Link href="/curso" className="btn-ghost">Próxima unidade</Link>
         </div>
       </main>
@@ -78,7 +95,11 @@ function View({ s, theme }: { s: LearnerState; theme: ThemeId }) {
         ))}
       </ol>
 
-      <section className="card mt-6">
+      <TutorBubble className="mt-6" tutor={tutor} size={64} title={`${tutor.name} · etapa ${step + 1} de ${STEPS.length}`}>
+        <p>{STEP_INTRO[step]}</p>
+      </TutorBubble>
+
+      <section className="card mt-4">
         {step === 0 && (
           <>
             <div className="flex items-center justify-between">
@@ -107,11 +128,18 @@ function View({ s, theme }: { s: LearnerState; theme: ThemeId }) {
         )}
 
         {step === 1 && (
-          scene ? <DialoguePlayer d={scene} lang={s.lang} /> : (
+          scene ? (
+            <>
+              <DialoguePlayer d={scene} lang={s.lang} />
+              <Link href={`/conversar?cenario=${talk.id}`} className="tile mt-4 block">
+                <p className="font-semibold">💬 Agora converse com {tutor.name} nesta situação</p>
+                <p className="mt-1 text-sm text-muted">{tutor.name} faz o papel do outro lado e corrige cada mensagem.</p>
+              </Link>
+            </>
+          ) : (
             <div className="py-6 text-center">
-              <p className="font-medium">Esta unidade não tem cena gravada ainda.</p>
-              <p className="mt-1 text-sm text-muted">Pratique o mesmo tema conversando com o tutor de IA.</p>
-              <Link href="/conversar" className="btn-ghost mt-4">Abrir o tutor</Link>
+              <p className="font-medium">Pratique esta situação conversando com {tutor.name}.</p>
+              <Link href={`/conversar?cenario=${talk.id}`} className="btn-ghost mt-4">Abrir a conversa</Link>
             </div>
           )
         )}
@@ -140,7 +168,7 @@ function View({ s, theme }: { s: LearnerState; theme: ThemeId }) {
             <h2 className="font-semibold">Fale em voz alta</h2>
             <p className="mt-1 text-sm text-muted">Ouça, grave e veja quanto do que você disse o reconhecimento entendeu.</p>
             <div className="mt-4 space-y-3">
-              {speakItems.map((p) => <SpeakItem key={p.t} text={p.ex!} translation={p.exPt} lang={s.lang} />)}
+              {speakItems.map((p) => <SpeakItem key={p.text} text={p.text} translation={p.pt} lang={s.lang} />)}
             </div>
           </>
         )}

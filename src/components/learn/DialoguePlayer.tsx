@@ -3,31 +3,46 @@
 import { useEffect, useRef, useState } from "react";
 import type { Dialogue } from "@/lib/content";
 import { LANG_BY_CODE, type LangCode } from "@/lib/content";
-import { canRecognize, listenOnce, phraseMatch, speak, stopSpeaking } from "@/lib/learn/speech";
+import { canRecognize, listenOnce, phraseMatch, speak, stopSpeaking, useSpeechPulse } from "@/lib/learn/speech";
+import { Character } from "@/components/tutor/Character";
+import { lookFor, type Look } from "@/lib/tutors";
 import { recordSkill } from "@/lib/learn/store";
 
 const SCENE_BG: Record<string, string> = {
-  food: "from-amber-200 via-orange-200 to-rose-200 dark:from-amber-900/50 dark:via-orange-900/40 dark:to-rose-900/40",
+  greetings: "from-yellow-100 via-amber-100 to-orange-200 dark:from-yellow-900/40 dark:via-amber-900/40 dark:to-orange-900/40",
   intro: "from-sky-200 via-indigo-200 to-violet-200 dark:from-sky-900/50 dark:via-indigo-900/40 dark:to-violet-900/40",
+  numbers: "from-lime-100 via-emerald-100 to-teal-200 dark:from-lime-900/40 dark:via-emerald-900/40 dark:to-teal-900/40",
+  food: "from-amber-200 via-orange-200 to-rose-200 dark:from-amber-900/50 dark:via-orange-900/40 dark:to-rose-900/40",
   travel: "from-cyan-200 via-teal-200 to-emerald-200 dark:from-cyan-900/50 dark:via-teal-900/40 dark:to-emerald-900/40",
+  shopping: "from-pink-200 via-fuchsia-200 to-purple-200 dark:from-pink-900/40 dark:via-fuchsia-900/40 dark:to-purple-900/40",
+  routine: "from-orange-100 via-rose-100 to-sky-200 dark:from-orange-900/40 dark:via-rose-900/30 dark:to-sky-900/40",
   work: "from-slate-200 via-indigo-100 to-blue-200 dark:from-slate-800 dark:via-indigo-900/40 dark:to-blue-900/40",
+  health: "from-teal-100 via-cyan-100 to-sky-100 dark:from-teal-900/40 dark:via-cyan-900/40 dark:to-sky-900/40",
+  social: "from-violet-200 via-purple-200 to-pink-200 dark:from-violet-900/40 dark:via-purple-900/40 dark:to-pink-900/40",
 };
 
-function Avatar({ name, talking, side, tone }: { name: string; talking: boolean; side: "A" | "B"; tone: string }) {
+/** A few big, faded props so each place reads at a glance (café, shop, clinic…). */
+const SCENE_PROPS: Record<string, string> = {
+  greetings: "☀️ 🏡 🌳", intro: "🎉 🥤 🎶", numbers: "🕒 📱 📅", food: "☕ 🍽️ 🥐", travel: "🧳 🗺️ 🏨",
+  shopping: "👗 🏷️ 🛍️", routine: "⏰ 🛏️ 🚿", work: "💻 📊 ☕", health: "🩺 💊 🏥", social: "🎬 🍿 💬",
+};
+
+/** Two speakers never look alike: B is redrawn when it would match A. */
+function looksFor(a: string, b: string) {
+  const la = lookFor(a);
+  let lb = lookFor(b);
+  for (let k = 1; k < 6 && (lb.shirt === la.shirt || lb.hairStyle === la.hairStyle); k++) lb = lookFor(`${b}#${k}`);
+  return { A: la, B: lb };
+}
+
+function Avatar({ name, look, talking, listening }: { name: string; look: Look; talking: boolean; listening?: boolean }) {
+  const pulse = useSpeechPulse();
   return (
-    <div className={`flex flex-col items-center transition-transform duration-300 ${talking ? "scale-110" : "scale-100 opacity-80"}`}>
-      <svg viewBox="0 0 120 140" className="h-24 w-20 sm:h-36 sm:w-28" aria-hidden>
-        <ellipse cx="60" cy="132" rx="38" ry="6" fill="black" opacity="0.08" />
-        <path d={side === "A" ? "M20 140c0-34 18-52 40-52s40 18 40 52z" : "M18 140c0-36 20-54 42-54s42 18 42 54z"} fill={tone} />
-        <circle cx="60" cy="52" r="32" fill="#f5d0b5" />
-        <path d={side === "A" ? "M28 50c0-22 14-34 32-34s32 12 32 34c-8-10-20-14-32-14s-24 4-32 14z" : "M30 44c2-18 14-28 30-28s28 10 30 28c-10-6-18-8-30-8s-20 2-30 8z"} fill={side === "A" ? "#3f2a1d" : "#111827"} />
-        <circle cx="48" cy="54" r="3.5" fill="#1f2937" />
-        <circle cx="72" cy="54" r="3.5" fill="#1f2937" />
-        <ellipse cx="60" cy="68" rx={talking ? 7 : 6} ry={talking ? 5 : 1.6} fill="#9f1239">
-          {talking && <animate attributeName="ry" values="1.5;5;2;6;1.5" dur="0.45s" repeatCount="indefinite" />}
-        </ellipse>
-      </svg>
-      <span className="mt-1 rounded-full bg-white/80 px-2 py-0.5 text-xs font-semibold text-gray-800">{name}</span>
+    <div className={`flex flex-col items-center transition-transform duration-300 ${talking ? "scale-110" : "scale-100 opacity-85"}`}>
+      <div className="h-28 w-24 sm:h-40 sm:w-32">
+        <Character look={look} talking={talking} mood={listening ? "listening" : "idle"} mouth={talking ? 0.4 + ((pulse * 37) % 60) / 100 : 0} size={128} />
+      </div>
+      <span className="mt-1 rounded-full bg-white/85 px-2 py-0.5 text-xs font-semibold text-gray-800">{name}</span>
     </div>
   );
 }
@@ -45,8 +60,10 @@ export function DialoguePlayer({ d, lang }: { d: Dialogue; lang: LangCode }) {
   const [roleplay, setRoleplay] = useState(false);
   const [score, setScore] = useState<Record<number, number>>({});
   const [hint, setHint] = useState<string | null>(null);
+  const [listening, setListening] = useState(false);
   const cancel = useRef(false);
   const tag = LANG_BY_CODE[lang].speech;
+  const looks = looksFor(d.speakers.A, d.speakers.B);
 
   useEffect(() => () => { cancel.current = true; stopSpeaking(); }, []);
 
@@ -59,17 +76,20 @@ export function DialoguePlayer({ d, lang }: { d: Dialogue; lang: LangCode }) {
       const line = d.lines[k];
       if (roleplay && line.who === "B" && canRecognize()) {
         setHint("Sua vez: fale a frase em voz alta 🎤");
+        setListening(true);
         try {
           const r = listenOnce(tag);
           const timer = setTimeout(() => r.stop(), 8000);
           const { transcript, confidence } = await r.result;
           clearTimeout(timer);
+          setListening(false);
           const m = phraseMatch(line.t, transcript);
           setScore((s) => ({ ...s, [k]: m }));
           recordSkill("speaking", m, 3);
           if (confidence) recordSkill("pronunciation", Math.round(confidence * 100), 0);
           setHint(transcript ? `Você disse: “${transcript}” · ${m}% de correspondência` : "Não ouvi nada. Seguindo…");
         } catch {
+          setListening(false);
           setHint("Microfone indisponível. Seguindo com o áudio.");
           await speak(line.t, { lang: tag, rate, voiceIndex: 1, pitch: 0.9 });
         }
@@ -99,10 +119,11 @@ export function DialoguePlayer({ d, lang }: { d: Dialogue; lang: LangCode }) {
   return (
     <div className="overflow-hidden rounded-3xl border border-line bg-surface">
       <div className={`relative aspect-video bg-gradient-to-br ${SCENE_BG[d.theme] ?? SCENE_BG.intro}`}>
+        <p aria-hidden className="pointer-events-none absolute inset-x-0 top-[12%] text-center text-5xl tracking-[0.6em] opacity-25 sm:text-7xl">{SCENE_PROPS[d.theme]}</p>
         <p className="absolute left-4 top-3 rounded-full bg-black/40 px-3 py-1 text-xs text-white">{d.setting}</p>
         <div className="absolute inset-x-0 bottom-[28%] flex items-end justify-around px-6">
-          <Avatar name={d.speakers.A} side="A" tone="#6366f1" talking={playing && cur?.who === "A"} />
-          <Avatar name={roleplay ? `${d.speakers.B} (você)` : d.speakers.B} side="B" tone="#f43f5e" talking={playing && cur?.who === "B"} />
+          <Avatar name={d.speakers.A} look={looks.A} talking={playing && cur?.who === "A" && !listening} />
+          <Avatar look={looks.B} name={roleplay ? `${d.speakers.B} (você)` : d.speakers.B} talking={playing && cur?.who === "B" && !listening} listening={listening} />
         </div>
         <div className="absolute inset-x-0 bottom-0 min-h-[26%] bg-black/70 px-4 py-3 text-center text-white">
           {cur ? (

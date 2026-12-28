@@ -8,7 +8,7 @@ export const METHODS = [
       "Repita junto (shadowing) imitando ritmo e entonação.",
       "Grave e compare: o app mede a correspondência e a clareza.",
     ],
-    where: "/estudar#pronuncia",
+    where: "/praticar/pronuncia",
   },
   {
     id: "vocabulary",
@@ -19,14 +19,14 @@ export const METHODS = [
       "Revise todo dia; o intervalo cresce conforme você acerta.",
       "Se a retenção cair abaixo de 85%, o app encurta intervalos e reduz cartões novos.",
     ],
-    where: "/estudar#revisao",
+    where: "/flashcards",
   },
   {
     id: "grammar",
     title: "Gramática aplicada",
     summary: "Explicação objetiva e uso imediato em frases da sua vida, corrigidas na hora.",
     how: ["Uma regra por vez, com 2 exemplos reais.", "Você escreve 3 frases suas usando a regra.", "O tutor corrige: erro, motivo e versão natural."],
-    where: "/whatsapp",
+    where: "/conversar",
   },
   {
     id: "reading",
@@ -40,14 +40,14 @@ export const METHODS = [
     title: "Escrita guiada e livre",
     summary: "Correção detalhada da IA mostrando o erro, o motivo e a versão mais natural.",
     how: ["Comece guiado (completar, reescrever).", "Evolua para textos livres sobre sua rotina.", "Cada correção vira cartão de revisão."],
-    where: "/whatsapp",
+    where: "/conversar",
   },
   {
     id: "speaking",
     title: "Fala, roleplay e conversação",
     summary: "Cenários reais (apresentação, viagem, trabalho, entrevista, reunião) e micro-conversas no WhatsApp por texto e áudio.",
     how: ["Escolha um cenário e converse com o tutor.", "Responda por áudio para somar minutos de fala.", "No WhatsApp, responda à pílula do dia mesmo nos dias corridos."],
-    where: "/whatsapp",
+    where: "/conversar",
   },
   {
     id: "hub",
@@ -68,7 +68,7 @@ export const METHODS = [
 export const DAILY_PLAN = [
   { id: "srs", minutes: 7, when: "Manhã", where: "Flashcards", what: "Revise os cartões do dia. Errou? Ele volta em 10 minutos.", href: "/flashcards" },
   { id: "lesson", minutes: 8, when: "Intervalo", where: "Curso", what: "Uma lição curta: vocabulário, diálogo, exercícios e fala.", href: "/curso" },
-  { id: "talk", minutes: 8, when: "Tarde", where: "Tutor de IA", what: "Converse por texto ou voz. O tutor corrige e explica cada erro.", href: "/conversar" },
+  { id: "talk", minutes: 8, when: "Tarde", where: "Professor nativo", what: "Converse por texto ou voz. Seu professor corrige e explica cada erro.", href: "/conversar" },
   { id: "listen", minutes: 7, when: "Noite", where: "Vídeos e pronúncia", what: "Assista a uma cena de conversação e repita as falas em voz alta.", href: "/videos" },
 ] as const;
 

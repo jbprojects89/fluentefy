@@ -13,11 +13,11 @@ Documento de referência da plataforma: arquitetura, matriz curricular, método,
  Navegador / PWA  ───►  │ Next.js 16 (App Router)                                  │
  (desktop e celular)    │  /            Hero + trilha + método (parallax)          │
                         │  /avaliacao   teste adaptativo (IRT 3PL + EAP)           │
-                        │  /estudar     plano do dia, SRS, shadowing, escuta,      │
+                        │  /inicio     plano do dia, SRS, shadowing, escuta,      │
                         │               marcos e exame final                       │
                         │  /trilha      matriz CEFR com status                     │
                         │  /hub         YouTube · NotebookLM · Web → aula          │
-                        │  /whatsapp    simulador do tutor                         │
+                        │  /conversar    simulador do tutor                         │
                         │  /api/tutor   ─┐                                         │
                         │  /api/ingest  ─┼─► AI SDK 7 ─► Google Gemini  │
                         │  /api/assess-writing ┘                                   │
@@ -69,16 +69,22 @@ O exame final só é liberado quando **os cinco marcos** são atingidos; a promo
 
 | # | Frente | O que o aluno faz | Onde |
 |---|---|---|---|
-| 1 | **Fonética, sons e escuta ativa** | Phonics (letra ↔ som), shadowing de frases curtas em velocidade lenta e natural, escuta em ritmos diferentes; a gravação mede correspondência e clareza | `/estudar#pronuncia`, Escuta ativa |
-| 2 | **Vocabulário contextual com SRS** | Cartões são blocos reais (chunks, collocations, phrasal verbs). SM-2 adaptado com **retenção monitorada ≥ 85%**: abaixo da meta, intervalos encurtam (até 40%) e entram menos cartões novos (3 a 6/dia); acima de 92%, os intervalos crescem 10% | `src/lib/learn/srs.ts`, `/estudar#revisao` |
-| 3 | **Gramática aplicada** | Uma regra por vez, uso imediato em frases da própria vida, correção na hora | Tutor (`/whatsapp`) |
+| 1 | **Fonética, sons e escuta ativa** | Phonics (letra ↔ som), shadowing de frases curtas em velocidade lenta e natural, escuta em ritmos diferentes; a gravação mede correspondência e clareza | `/inicio#pronuncia`, Escuta ativa |
+| 2 | **Vocabulário contextual com SRS** | Cartões são blocos reais (chunks, collocations, phrasal verbs). SM-2 adaptado com **retenção monitorada ≥ 85%**: abaixo da meta, intervalos encurtam (até 40%) e entram menos cartões novos (3 a 6/dia); acima de 92%, os intervalos crescem 10% | `src/lib/learn/srs.ts`, `/inicio#revisao` |
+| 3 | **Gramática aplicada** | Uma regra por vez, uso imediato em frases da própria vida, correção na hora | Tutor (`/conversar`) |
 | 4 | **Leitura graduada** | Texto da web ou próprio, com nível estimado, densidade de palavras acima do nível e nota de pré-estudo; resumo adaptado e depois o original | `/hub` |
 | 5 | **Escrita guiada e livre** | Correção com erro, motivo (`rule_tag` + explicação) e versão mais natural; cada correção pode virar cartão | Tutor, `/avaliacao` |
-| 6 | **Fala, roleplay e conversação** | Cenários reais: apresentação, viagem, restaurante, trabalho, entrevista, reunião; micro-conversas por texto e áudio no WhatsApp | `/whatsapp`, n8n |
+| 6 | **Fala, roleplay e conversação** | Cenários reais: apresentação, viagem, restaurante, trabalho, entrevista, reunião; micro-conversas por texto e áudio no WhatsApp | `/conversar`, n8n |
 | 7 | **Hub híbrido de conhecimento** | YouTube com transcrição, glossário e exercícios; NotebookLM (notas, PDFs) com grounding estrito; debate em áudio entre dois hosts calibrado ao nível; artigos atuais da web | `/hub`, `/api/ingest` |
-| 8 | **Avaliação quantitativa e certificação** | Teste de nível adaptativo, painel com os 5 marcos, exame final que promove automaticamente | `/avaliacao`, `/estudar`, RPC |
+| 8 | **Avaliação quantitativa e certificação** | Teste de nível adaptativo, painel com os 5 marcos, exame final que promove automaticamente | `/avaliacao`, `/inicio`, RPC |
 
 Métodos comprovados que sustentam as frentes: repetição espaçada, recuperação ativa (lembrar antes de ver a resposta), input compreensível (i+1, pela densidade lexical), output com feedback corretivo imediato, shadowing, prática distribuída em blocos curtos e ofensiva diária.
+
+### Planos de estudo e treino "Criar e falar"
+
+- **Três planos** em `/plano` (`PLAN_STYLE` em `src/lib/learn/studyplan.ts`): *Aprendizagem natural* (ouvir, repetir em vários tons e usar; gramática só a partir do B1), *Criar e falar* (produção quase todo dia) e *4 pilares* (o plano original). Os três usam os mesmos minutos, dia de descanso e gatilhos. Plano salvo sem `style` continua sendo o de 4 pilares.
+- **`/criar`** (`src/lib/learn/create.ts`): quatro expressões do nível passam por ouvir e atuar, lembrar em 5 segundos, criar a sua frase (corrigida pela IA) e contar a mesma história 3 vezes. A primeira tentativa do desafio conta na repetição espaçada; as correções vão para o caderno de erros.
+- **Fontes:** `src/app/plano/method.ts` guarda os métodos com a força da evidência e o link de cada estudo, e as ideias das aulas gratuitas do canal ABC Fluent (creditado, sem afiliação e sem cópia de aulas).
 
 ---
 
@@ -180,11 +186,11 @@ Testado: evento duplicado ignorado, expressão repetida (“Hello”/“hello”
 
 ## 6. Fluxo n8n · 10 nós
 
-Arquivo para importar: `n8n/whatsapp-tutor.workflow.json` (gerado por `scripts/build-n8n.ts`).
+Arquivo para importar: `n8n/conversar-tutor.workflow.json` (gerado por `scripts/build-n8n.ts`).
 
 | # | Nó | Função |
 |---|---|---|
-| 1 | Webhook POST `/webhook/whatsapp-tutor` | Recebe o evento do WhatsApp |
+| 1 | Webhook POST `/webhook/conversar-tutor` | Recebe o evento do WhatsApp |
 | 2 | Code · normalizar | Meta Cloud API ou Evolution API → `phone_e164`, `provider_message_id`, `media_kind` (TEXT/AUDIO), `raw_text`, dados do áudio |
 | 3 | IF | Ignora `from_me = true`, telefone vazio e mídia não suportada |
 | 4 | Postgres | Busca aluno, nível CEFR, módulo e progresso (devolve linha mesmo para aluno novo) |
@@ -242,3 +248,34 @@ Para ativar o banco: crie um projeto Supabase, rode as duas migrações em `supa
 2. Endpoint `/api/progress` para o app chamar a mesma RPC.
 3. Áudio do debate com vozes neurais (ElevenLabs ou OpenAI TTS) no lugar da voz do navegador.
 4. Banco de exames maior por nível (hoje 6 a 8 questões por exame).
+
+---
+
+## Professores nativos animados
+
+Cada idioma tem pelo menos um professor (inglês e espanhol têm dois, para escolher o sotaque): Emma (Chicago) e Oliver (Londres), Lucía (Madri) e Mateo (Cidade do México), Camille (Paris), Giulia (Roma), Lukas (Berlim), Yuki (Tóquio), Min-jun (Seul) e Lin (Pequim). São personagens originais desenhados em SVG (`src/components/tutor/Character.tsx`), sem imagens: respiram, piscam, mexem a boca enquanto a voz toca, inclinam a cabeça quando ouvem e reagem a acertos e erros.
+
+| Onde | O que o professor faz |
+|---|---|
+| `/professores` | Apresentação, voz de cada um e escolha por idioma (sincroniza entre aparelhos) |
+| `/inicio` | Cumprimenta, diz o que revisar e qual aula vem a seguir |
+| `/curso` e aulas | Explica cada uma das 5 etapas, comemora o fim da aula |
+| Exercícios | Reage a cada resposta, fala a resposta certa e explica o erro |
+| Fala e escrita | Repete devagar quando falta palavra; lê a correção e a versão natural |
+| `/conversar` | Assume o papel no cenário escolhido; a IA responde como esse professor (`persona` no prompt) |
+
+Dados dos professores: `src/lib/tutors.ts`. Voz: Web Speech API com o sotaque do professor (`en-US`, `en-GB`, `es-ES`, `es-MX`…), escolhendo voz masculina ou feminina quando o sistema oferece.
+
+**Cobertura garantida:** toda unidade de todos os 8 idiomas tem cena animada e cenário de conversa. O teste `src/lib/content/__tests__/coverage.test.ts` falha se algum idioma ficar com uma unidade incompleta.
+
+---
+
+## Caderno de erros (`/erros`)
+
+Cada resposta errada em exercícios e simulados, e cada correção da IA na conversa, na escrita e na fala livre, vira uma entrada do caderno (`src/lib/learn/mistakes.ts`).
+
+- **Revisão espaçada:** o erro volta 1, 3 e 7 dias depois de cada acerto e é dominado no 4º acerto seguido. Errar de novo volta ao começo.
+- **Treino:** erros de exercício repetem a mesma questão; correções da IA viram "reescreva do jeito certo" ou "monte a frase" com a frase do próprio aluno.
+- **Padrões:** os erros são agrupados por assunto, com link para mais questões do banco quando o assunto existe lá.
+- **Memória do professor:** a conversa envia até 5 erros recorrentes (`focus` em `/api/tutor`) para o professor puxar esses pontos.
+- **Sincronização:** faz parte do perfil do idioma; ao juntar dois aparelhos vale a versão mais recente de cada erro. Limite de 250 entradas.

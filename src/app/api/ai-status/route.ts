@@ -15,7 +15,7 @@ export async function GET(req: Request) {
     const { output } = await generateText({
       model: tutorModel(),
       output: Output.object({ schema: TutorReply }),
-      system: tutorSystemPrompt("A2", { channel: "app", language: "Español (Espanhol)", mode: "chat" }),
+      system: tutorSystemPrompt("A2", { channel: "app", language: "Español (Espanhol)", mode: "chat", focus: [{ original: "yo va", correction: "yo fui", topic: "tempos verbais" }] }),
       prompt: "Ayer yo va a la playa con mi amigos.",
     });
     return Response.json({ configured, provider, ok: true, ms: Date.now() - started, sample: output });

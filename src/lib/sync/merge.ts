@@ -1,6 +1,8 @@
 import { CEFR, type Cefr } from "@/lib/curriculum";
 import type { LearnerState, LevelProgress, LevelStatus, Prefs } from "@/lib/learn/store";
 import type { Card } from "@/lib/learn/srs";
+import { mergeMistakes } from "@/lib/learn/mistakes";
+import type { StudyState } from "@/lib/learn/studyplan";
 
 /**
  * Merging two copies of the same document (one from this device, one from
@@ -36,6 +38,19 @@ function mergeProgress(n: LevelProgress, o: LevelProgress): LevelProgress {
   };
 }
 
+/** Study plan: settings from the newer copy, checkmarks, diary and reviews unioned. */
+export function mergeStudy(newer?: StudyState, older?: StudyState): StudyState | undefined {
+  if (!newer || !older) return newer ?? older;
+  const done: Record<string, string[]> = { ...older.done };
+  for (const [d, ids] of Object.entries(newer.done)) done[d] = [...new Set([...(done[d] ?? []), ...ids])];
+  return {
+    config: newer.config ?? older.config,
+    done,
+    diary: unionBy(older.diary, newer.diary, (e) => e.date, (_, y) => y).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 400),
+    reviews: unionBy(older.reviews, newer.reviews, (r) => r.week, (_, y) => y).sort((a, b) => b.week.localeCompare(a.week)).slice(0, 104),
+  };
+}
+
 /** `newer` is the copy changed most recently; `older` the other one. */
 export function mergeLearner(newer: LearnerState, older: LearnerState): LearnerState {
   const cardPick = (x: Card, y: Card) => ((y.lastReviewedAt ?? 0) > (x.lastReviewedAt ?? 0) ? y : x);
@@ -62,13 +77,15 @@ export function mergeLearner(newer: LearnerState, older: LearnerState): LearnerS
     skills: Object.fromEntries(Object.entries(newer.skills).map(([k, v]) => [k, v ?? older.skills[k as keyof typeof older.skills] ?? null])) as LearnerState["skills"],
     lessonsDone: [...new Set([...newer.lessonsDone, ...older.lessonsDone])],
     exams: unionBy(newer.exams, older.exams, (e) => `${e.at}|${e.kind}`).sort((a, b) => b.at - a.at).slice(0, 30),
+    study: mergeStudy(newer.study, older.study),
+    mistakes: mergeMistakes(newer.mistakes, older.mistakes),
   };
 }
 
 export function mergePrefs(newer: Prefs, older: Prefs): Prefs {
   const xpByDay = { ...older.xpByDay };
   for (const [d, v] of Object.entries(newer.xpByDay)) xpByDay[d] = Math.max(v, xpByDay[d] ?? 0);
-  return { ...newer, started: [...new Set([...newer.started, ...older.started])], xpByDay };
+  return { ...newer, started: [...new Set([...newer.started, ...older.started])], xpByDay, tutors: { ...older.tutors, ...newer.tutors } };
 }
 
 /** Merges one synced key. Placement results and unknown keys: the newer copy wins. */

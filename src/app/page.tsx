@@ -3,6 +3,8 @@ import { Parallax } from "@/components/Parallax";
 import { LogoMark } from "@/components/Logo";
 import { CURRICULUM, CEFR_LABEL } from "@/lib/curriculum";
 import { COMBO, DAILY_PLAN } from "@/lib/learn/methods";
+import { Character } from "@/components/tutor/Character";
+import { TUTORS } from "@/lib/tutors";
 import { LANGS } from "@/lib/content/languages";
 import { bankStats } from "@/lib/content";
 
@@ -64,6 +66,24 @@ export default function Landing() {
           {[[stats.languages, "idiomas"], [stats.questions.toLocaleString("pt-BR"), "questões no banco"], [stats.phrases, "expressões com áudio"], ["8", "métodos de flashcards"]].map(([v, k]) => (
             <div key={String(k)}><p className="text-3xl font-black">{v}</p><p className="text-sm text-muted">{k}</p></div>
           ))}
+        </div>
+      </section>
+
+      {/* Teachers */}
+      <section className="py-24">
+        <div className="mx-auto max-w-6xl px-4">
+          <p className="eyebrow">Professores nativos animados</p>
+          <h2 className="mt-3 text-3xl font-bold tracking-tight">Dez professores que falam, ouvem e corrigem você.</h2>
+          <p className="mt-3 max-w-2xl text-muted">Cada um tem sotaque da sua cidade, acompanha as aulas, reage às respostas e explica o motivo de cada erro, em todos os oito idiomas.</p>
+          <ul className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+            {TUTORS.map((t) => (
+              <li key={t.id} className="tile flex flex-col items-center text-center">
+                <Character look={t.look} mood="happy" size={96} label={`${t.name}, ${t.city}`} />
+                <p className="mt-2 font-semibold">{t.name}</p>
+                <p className="text-xs text-muted">{t.flag} {t.city}</p>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 

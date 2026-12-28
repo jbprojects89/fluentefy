@@ -73,7 +73,7 @@ function View({ s }: { s: LearnerState }) {
         </>
       ) : (
         <section className="card mt-6">
-          <Quiz key={run} questions={qs} lang={s.lang} title="Questão" onDone={(r) => { setRes(r); recordMockExam(level, r.pct); }} />
+          <Quiz coach={false} key={run} questions={qs} lang={s.lang} title="Questão" onDone={(r) => { setRes(r); recordMockExam(level, r.pct); }} />
         </section>
       )}
     </main>
