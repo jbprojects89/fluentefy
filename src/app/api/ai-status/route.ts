@@ -2,7 +2,9 @@ import { generateText, Output } from "ai";
 import { TutorReply } from "@/lib/ai/contracts";
 import { tutorSystemPrompt } from "@/lib/ai/prompts";
 import { connection } from "next/server";
-import { aiConfigured, isQuotaError, tutorModel } from "@/lib/ai/model";
+import { FAST, aiConfigured, isQuotaError, tutorModel } from "@/lib/ai/model";
+
+export const maxDuration = 60;
 
 /** GET /api/ai-status — config only. GET /api/ai-status?ping=1 — runs one real tutor correction. */
 export async function GET(req: Request) {
@@ -14,6 +16,7 @@ export async function GET(req: Request) {
   try {
     const { output } = await generateText({
       model: tutorModel(),
+      ...FAST,
       output: Output.object({ schema: TutorReply }),
       system: tutorSystemPrompt("A2", { channel: "app", language: "Español (Espanhol)", mode: "chat", focus: [{ original: "yo va", correction: "yo fui", topic: "tempos verbais" }] }),
       prompt: "Ayer yo va a la playa con mi amigos.",

@@ -1,7 +1,9 @@
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import { LEVELS } from "@/lib/placement/types";
-import { AI_NOT_CONFIGURED, aiConfigured, placementModel } from "@/lib/ai/model";
+import { CAREFUL, AI_NOT_CONFIGURED, aiConfigured, placementModel } from "@/lib/ai/model";
+
+export const maxDuration = 60;
 
 
 const Body = z.object({
@@ -36,6 +38,7 @@ export async function POST(req: Request) {
   try {
     const { output } = await generateText({
       model: placementModel(),
+      ...CAREFUL,
       output: Output.object({ schema: Feedback }),
       system: [
         `You are an experienced ${language} teacher and certified CEFR examiner for Brazilian learners.`,
