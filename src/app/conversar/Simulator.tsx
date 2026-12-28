@@ -4,7 +4,8 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { RequireStart } from "@/components/learn/Onboarding";
 import Link from "next/link";
-import { addChat, clearChat, recordInteraction, useTutor, type ChatMessage, type LearnerState } from "@/lib/learn/store";
+import { RULE_LABEL, tutorFocus } from "@/lib/learn/mistakes";
+import { addChat, clearChat, recordCorrections, recordInteraction, useTutor, type ChatMessage, type LearnerState } from "@/lib/learn/store";
 import { DAILY_PILL } from "@/lib/learn/content";
 import { SCENARIOS } from "@/lib/learn/scenarios";
 import { canRecognize, listenOnce, stopSpeaking } from "@/lib/learn/speech";
@@ -55,6 +56,7 @@ function Chat({ s }: { s: LearnerState }) {
   const [autoVoiceChat, setAutoVoiceChat] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const lang = LANG_BY_CODE[s.lang];
+  const focus = tutorFocus(s.mistakes);
 
   useEffect(() => {
     if (s.chat.length === 0) {
@@ -82,12 +84,12 @@ function Chat({ s }: { s: LearnerState }) {
     addChat([userMsg]);
     setText("");
     setBusy(true);
-    const history = s.chat.filter((m) => !m.system).slice(-8).map((m) => ({ role: m.role === "user" ? ("user" as const) : ("assistant" as const), content: m.text }));
+    const history = s.chat.filter((m) => !m.system).slice(-8).map((m) => ({ role: m.role === "user" ? ("user" as const) : ("assistant" as const), content: m.text.slice(0, 2000) }));
     try {
       const res = await fetch("/api/tutor", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ level: s.level, lang: s.lang, mode: media === "AUDIO" ? "speaking" : "chat", channel: mode === "whatsapp" ? "whatsapp" : "app", scenario: scenario || undefined, tutor: tutor.id, media_kind: media, message: userMsg.text, history }),
+        body: JSON.stringify({ level: s.level, lang: s.lang, mode: media === "AUDIO" ? "speaking" : "chat", channel: mode === "whatsapp" ? "whatsapp" : "app", scenario: scenario || undefined, tutor: tutor.id, media_kind: media, message: userMsg.text, history, focus: tutorFocus(s.mistakes) }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Erro");
@@ -99,6 +101,7 @@ function Chat({ s }: { s: LearnerState }) {
         newVocab: ai.new_vocab_items,
         spoken: media === "AUDIO",
       });
+      recordCorrections(ai.correction_feedback.errors.map((e) => ({ ...e, topic: RULE_LABEL[e.rule_tag], explain: e.explanation_pt })));
       const vocabLine = ai.new_vocab_items.length ? "\n\n📌 " + ai.new_vocab_items.map((v) => `*${v.front_text}* = ${v.back_text}`).join(" · ") : "";
       const out: ChatMessage[] = [{ id: uid(), role: "tutor", text: ai.reply_message, feedback: (ai.whatsapp_feedback_block || "") + vocabLine, details: ai.correction_feedback, at: Date.now() }];
       if (r.examUnlocked) out.push({ id: uid(), role: "tutor", system: true, text: `🎯 *Exame final do ${CEFR_LABEL[s.level]} liberado!* Abra o Início para fazer.`, at: Date.now() });
@@ -139,6 +142,11 @@ function Chat({ s }: { s: LearnerState }) {
         <h1 className="text-xl font-black tracking-tight lg:mt-2 lg:text-2xl">Conversar com {tutor.name}</h1>
         <p className="mt-2 hidden text-sm text-muted lg:block">{tutor.flag} {tutor.city}. Converse 24h: cada mensagem é corrigida no seu nível, com o erro, o motivo e como um nativo diria.</p>
         <Link href="/professores" className="mt-1 hidden text-xs text-accent lg:inline-block">Trocar de professor →</Link>
+        {focus.length > 0 && (
+          <Link href="/erros" className="mt-3 block rounded-xl bg-soft px-3 py-2 text-xs">
+            🧠 {tutor.name} lembra dos seus erros em <b>{[...new Set(focus.map((f) => f.topic))].slice(0, 3).join(", ")}</b> e vai puxar esses pontos na conversa.
+          </Link>
+        )}
         <div className="mt-3 flex gap-1.5" role="tablist" aria-label="Modo">
           {([["chat", "💬 Chat"], ["voz", "🎙️ Voz"], ["whatsapp", "🟢 WhatsApp"]] as const).map(([id, label]) => (
             <button key={id} role="tab" aria-selected={mode === id} onClick={() => setMode(id)} className={`chip ${mode === id ? "chip-on" : ""}`}>{label}</button>

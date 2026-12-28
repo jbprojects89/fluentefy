@@ -159,3 +159,28 @@ export function phraseMatch(target: string, said: string): number {
   const lcs = dp[a.length][b.length];
   return Math.round((lcs / Math.max(a.length, b.length)) * 100);
 }
+
+/** Marks which words of the target were recognized, keeping the target's own spelling. */
+export function wordDiff(target: string, said: string): { word: string; ok: boolean }[] {
+  const display = target.split(/\s+/).filter(Boolean);
+  const norm = display.map((w) => tokens(w).join(""));
+  const b = tokens(said);
+  // CJK has no spaces: fall back to a single block scored as a whole.
+  if (CJK.test(target)) return [{ word: target, ok: phraseMatch(target, said) >= 70 }];
+  const n = norm.length;
+  const m = b.length;
+  const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  for (let i = 1; i <= n; i++)
+    for (let j = 1; j <= m; j++)
+      dp[i][j] = norm[i - 1] && norm[i - 1] === b[j - 1] ? dp[i - 1][j - 1] + 1 : Math.max(dp[i - 1][j], dp[i][j - 1]);
+  const ok = new Array(n).fill(false);
+  for (let i = n, j = m; i > 0 && j > 0; ) {
+    if (norm[i - 1] && norm[i - 1] === b[j - 1]) {
+      ok[i - 1] = true;
+      i--;
+      j--;
+    } else if (dp[i - 1][j] >= dp[i][j - 1]) i--;
+    else j--;
+  }
+  return display.map((word, i) => ({ word, ok: ok[i] || !norm[i] }));
+}

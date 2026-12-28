@@ -9,10 +9,12 @@
  */
 import { useSyncExternalStore } from "react";
 import { CEFR, MODULE_BY_LEVEL, ewma, nextLevel, readyForFinalExam, type Cefr } from "@/lib/curriculum";
-import { pack, type LangCode } from "@/lib/content";
+import { pack, type LangCode, type Question } from "@/lib/content";
 import { STARTER_DECK } from "./content";
 import { tutorFor, type Tutor } from "@/lib/tutors";
 import { markChanged } from "@/lib/sync/local";
+import { emptyStudy, type DiaryEntry, type PlanConfig, type StudyState } from "./studyplan";
+import { addMistake, dismissMistake, fromCorrection, fromQuestion, mistakeId, passMistake, type Mistake } from "./mistakes";
 import { isActiveWord, newCard, review, intervalModifier, retention, type Card, type Grade, type ReviewLog } from "./srs";
 
 export type LevelStatus = "LOCKED" | "IN_PROGRESS" | "EXAM_READY" | "PASSED";
@@ -71,6 +73,10 @@ export interface LearnerState {
   skills: Record<SkillKey, number | null>;
   lessonsDone: string[];
   exams: { at: number; level: Cefr; score: number; kind: "final" | "mock" }[];
+  /** Study plan, checkmarks, diary and weekly reviews (see ./studyplan). */
+  study?: StudyState;
+  /** Mistake notebook (see ./mistakes). */
+  mistakes?: Mistake[];
 }
 
 export interface Prefs {
@@ -296,6 +302,8 @@ export function startAtLevel(level: Cefr) {
     skills: s.skills,
     lessonsDone: s.lessonsDone,
     exams: s.exams,
+    study: s.study,
+    mistakes: s.mistakes,
     events: [{ at: Date.now(), text: `Trilha iniciada no ${level.replace("_", "-")}` }, ...s.events],
   }));
   if (!p.started.includes(lang)) savePrefs({ ...loadPrefs(), started: [...loadPrefs().started, lang] });
@@ -482,4 +490,59 @@ export function useTutor(): Tutor {
 
 export function setDailyGoal(xp: number) {
   savePrefs({ ...loadPrefs(), dailyGoalXp: xp });
+}
+
+/* ───────────── study plan ───────────── */
+
+function withStudy(s: LearnerState, fn: (st: StudyState) => StudyState): LearnerState {
+  return { ...s, study: fn(s.study ?? emptyStudy()) };
+}
+
+export function setPlanConfig(config: PlanConfig) {
+  update((s) => logEvent(withStudy(s, (st) => ({ ...st, config })), `Plano de estudos: ${config.minutes} min por dia`));
+}
+
+/** Marks a plan block as done (or not) on a date; doing anything keeps the streak. */
+export function toggleStudyBlock(date: string, id: string) {
+  update((s0) => {
+    const st = s0.study ?? emptyStudy();
+    const list = st.done[date] ?? [];
+    const on = !list.includes(id);
+    const done = { ...st.done, [date]: on ? [...list, id] : list.filter((x) => x !== id) };
+    // Keep only the last 120 days of checkmarks.
+    const keys = Object.keys(done).sort().slice(-120);
+    const s = { ...s0, study: { ...st, done: Object.fromEntries(keys.map((k) => [k, done[k]])) } };
+    return on && date === today() ? bumpXp(touchStreak(s), 5) : s;
+  });
+}
+
+export function saveDiary(entry: DiaryEntry) {
+  update((s) => {
+    const next = withStudy(s, (st) => ({ ...st, diary: [entry, ...st.diary.filter((e) => e.date !== entry.date)].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 400) }));
+    return entry.date === today() && entry.minutes > 0 ? touchStreak(next) : next;
+  });
+}
+
+export function saveWeeklyReview(week: string, worked: string, change: string) {
+  update((s) => withStudy(s, (st) => ({ ...st, reviews: [{ week, worked, change }, ...st.reviews.filter((r) => r.week !== week)].slice(0, 104) })));
+}
+
+/* ───────────── mistake notebook ───────────── */
+
+/** Called for every exercise answer: keeps wrong ones and moves due mistakes forward when right. */
+export function recordAnswer(q: Question, ok: boolean, given: string) {
+  const list = load().mistakes ?? [];
+  const next = ok ? passMistake(list, mistakeId(q)) : addMistake(list, fromQuestion(q, given));
+  if (next !== list) update((s) => ({ ...s, mistakes: next }));
+}
+
+/** Keeps the corrections made by the AI teacher. Returns how many were new to the notebook or repeated. */
+export function recordCorrections(errors: { original: string; correction: string; topic: string; explain?: string }[]): number {
+  const found = errors.map((e) => fromCorrection(e)).filter((m): m is Mistake => m !== null);
+  if (found.length) update((s) => ({ ...s, mistakes: found.reduce(addMistake, s.mistakes ?? []) }));
+  return found.length;
+}
+
+export function forgetMistake(id: string) {
+  update((s) => ({ ...s, mistakes: dismissMistake(s.mistakes ?? [], id) }));
 }
