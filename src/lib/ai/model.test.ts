@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { generateText } from "ai";
-import { attemptsFor, type AiTask } from "./model";
+import { attemptsFor } from "./model";
 
 beforeEach(() => {
   vi.resetModules();
@@ -13,15 +13,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const MAX: Record<AiTask, number> = { tutor: 60_000, pronunciation: 60_000, placement: 60_000, ingest: 120_000 };
-
-it.each(Object.entries(MAX) as [AiTask, number][])("%s fits both attempts in the route limit", (task, max) => {
-  const total = attemptsFor(task).reduce((sum, a) => sum + a.settings.timeout, 0);
-  expect(total).toBeLessThan(max);
-});
-
-it("sends the thinking level to Gemini for both models", async () => {
-  for (const { id, settings } of attemptsFor("tutor")) {
+it("sends the thinking level to Gemini for the Gemini 3 models", async () => {
+  for (const { id, settings } of attemptsFor("tutor").filter((a) => a.id.startsWith("gemini-3"))) {
     let sent: { generationConfig?: { thinkingConfig?: { thinkingLevel?: string } } } = {};
     const google = createGoogleGenerativeAI({
       apiKey: "test",
@@ -35,47 +28,68 @@ it("sends the thinking level to Gemini for both models", async () => {
   }
 });
 
-it("uses the backup, then skips a model that hung for five minutes", async () => {
-  vi.useFakeTimers();
-  const { withBackup, attemptsFor: attempts } = await import("./model");
-  const [main, backup] = attempts("tutor").map((a) => a.settings.timeout);
-  const tried: number[] = [];
-  const call = async ({ timeout }: { timeout: number }) => {
-    tried.push(timeout);
-    if (timeout === main) throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
-    return "ok";
-  };
-  expect(await withBackup("tutor", call)).toBe("ok");
-  expect(await withBackup("tutor", call)).toBe("ok");
-  expect(tried).toEqual([main, backup, backup]);
-  vi.advanceTimersByTime(5 * 60_000 + 1);
-  await withBackup("tutor", call);
-  expect(tried.slice(3)).toEqual([main, backup]);
-});
+const timeoutError = () => new DOMException("The operation was aborted due to timeout", "TimeoutError");
+const busyError = () => new Error("This model is currently experiencing high demand.");
 
-it("tries the main model again on the next message after a quick refusal", async () => {
-  const { withBackup, attemptsFor: attempts } = await import("./model");
-  const [main, backup] = attempts("tutor").map((a) => a.settings.timeout);
-  const tried: number[] = [];
-  const call = async ({ timeout }: { timeout: number }) => {
-    tried.push(timeout);
-    if (timeout === main) throw new Error("This model is currently experiencing high demand.");
-    return "ok";
-  };
-  await withBackup("tutor", call);
-  await withBackup("tutor", call);
-  expect(tried).toEqual([main, backup, main, backup]);
-});
-
-it("throws the last error when both fail, and still tries again next time", async () => {
+/** Calls withBackup with a fake Gemini: `answer` gets the attempt number and returns "ok" or throws. */
+async function run(answer: (n: number) => string, tookMs = 500) {
   const { withBackup } = await import("./model");
-  const call = vi.fn().mockRejectedValue(new Error("down"));
-  await expect(withBackup("tutor", call)).rejects.toThrow("down");
-  await expect(withBackup("tutor", call)).rejects.toThrow("down");
-  expect(call).toHaveBeenCalledTimes(4);
+  const tried: string[] = [];
+  const started = Date.now();
+  const result = withBackup("tutor", async ({ model, timeout }) => {
+    tried.push((model as { modelId: string }).modelId);
+    await new Promise((r) => setTimeout(r, Math.min(tookMs, timeout)));
+    return answer(tried.length);
+  }).then((value) => ({ value, error: undefined }), (error: Error) => ({ value: undefined, error }));
+  await vi.runAllTimersAsync();
+  return { ...(await result), tried, ms: Date.now() - started };
+}
+
+it("goes to the next model after a refusal, and starts with the main one again next time", async () => {
+  vi.useFakeTimers();
+  vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "test");
+  const answer = (n: number) => { if (n === 1) throw busyError(); return "ok"; };
+  for (let i = 0; i < 2; i++) {
+    const r = await run(answer);
+    expect(r.value).toBe("ok");
+    expect(r.tried).toEqual(["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]);
+  }
 });
 
-it("does not repeat the backup when it is already the chosen model", () => {
+it("skips a model that hung for five minutes", async () => {
+  vi.useFakeTimers();
+  vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "test");
+  await run((n) => { if (n === 1) throw timeoutError(); return "ok"; });
+  expect((await run(() => "ok")).tried).toEqual(["gemini-3.1-flash-lite"]);
+  vi.advanceTimersByTime(5 * 60_000);
+  expect((await run(() => "ok")).tried).toEqual(["gemini-3.5-flash-lite"]);
+});
+
+it("tries every model again in a second round when all refuse", async () => {
+  vi.useFakeTimers();
+  vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "test");
+  const r = await run((n) => { if (n <= 4) throw busyError(); return "ok"; });
+  expect(r.value).toBe("ok");
+  expect(r.tried).toHaveLength(5);
+});
+
+it("does not insist when the key or the quota is the problem", async () => {
+  vi.useFakeTimers();
+  vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "test");
+  const r = await run(() => { throw new Error("RESOURCE_EXHAUSTED"); });
+  expect(r.error?.message).toBe("RESOURCE_EXHAUSTED");
+  expect(r.tried).toHaveLength(4);
+});
+
+it("gives up before the platform kills the request when every model hangs", async () => {
+  vi.useFakeTimers();
+  vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "test");
+  const r = await run(() => { throw timeoutError(); }, 60_000);
+  expect(r.error).toBeDefined();
+  expect(r.ms).toBeLessThan(60_000);
+});
+
+it("does not repeat a backup when it is already the chosen model", () => {
   vi.stubEnv("TUTOR_MODEL", "gemini-3.8-flash");
-  expect(attemptsFor("tutor")).toHaveLength(1);
+  expect(attemptsFor("tutor").map((a) => a.id)).toHaveLength(4);
 });
