@@ -10,10 +10,12 @@
  *   implementation intentions ("after X, I do Y") and a weekly review.
  * Two other weeks share the same time budget: "natural" (sound and real scenes
  * first, grammar later; inspired by ABC Fluent's free lessons) and "create"
- * (own sentences, real tasks and retelling almost every day).
+ * (own sentences, real tasks and retelling almost every day). A fourth one,
+ * "challenge", follows the calendar instead of the level (see ./challenge).
  * Pure functions only: the store keeps the state, pages render it.
  */
 import { CEFR, type Cefr } from "@/lib/curriculum";
+import { challengeBlocks, challengeDay } from "./challenge";
 
 export type Pillar = "vocab" | "grammar" | "pron" | "speaking" | "input" | "review" | "writing";
 /** chair: focused time; busy: hands busy, mouth free; free: in-between moments with the phone. */
@@ -38,8 +40,8 @@ export const MODE: Record<Mode, { label: string; hint: string }> = {
 export const MINUTE_OPTIONS = [15, 30, 45, 60, 90] as const;
 export type Minutes = (typeof MINUTE_OPTIONS)[number];
 
-/** pillars: the 4-pillar week; natural: listen, repeat, act out, grammar later; create: produce every day. */
-export type PlanStyle = "pillars" | "natural" | "create";
+/** pillars: the 4-pillar week; natural: listen, repeat, act out, grammar later; create: produce every day; challenge: 90 days, a new habit each month. */
+export type PlanStyle = "pillars" | "natural" | "create" | "challenge";
 
 export const PLAN_STYLE: Record<PlanStyle, { icon: string; label: string; short: string; week: string }> = {
   natural: {
@@ -53,6 +55,12 @@ export const PLAN_STYLE: Record<PlanStyle, { icon: string; label: string; short:
     label: "Criar e falar",
     short: "Quase todo dia você cria frases suas, resolve uma situação real e reconta a mesma história. Bom para quem entende, mas trava na hora de falar.",
     week: "Quase todo dia pede que você produza: frases suas, uma situação real com o professor, um texto curto ou uma história recontada. O que sair errado volta no caderno de erros.",
+  },
+  challenge: {
+    icon: "🏁",
+    label: "Desafio de 90 dias",
+    short: "Um mês para vocabulário, um para a fala e um para a compreensão, sem largar o que veio antes. Pensado para A1 e A2, com 30 minutos por dia.",
+    week: "Um hábito novo por mês, com um tema para cada dia e revisão leve no domingo. O segredo é não abandonar os hábitos dos meses anteriores.",
   },
   pillars: {
     icon: "🏛️",
@@ -73,6 +81,8 @@ export interface PlanConfig {
   /** Implementation intentions: the moment of the day each kind of time is attached to. */
   anchors: { chair: string; busy: string; free: string };
   createdAt: string;
+  /** First day of the 90-day challenge (YYYY-MM-DD); only used by that style. */
+  challengeStart?: string;
 }
 
 export interface DiaryEntry {
@@ -266,6 +276,7 @@ export function dayPlan(config: PlanConfig, level: Cefr, date: Date): Block[] {
   const weekday = date.getDay();
   if (config.restDay === weekday) return minimumDay();
   if (config.style === "natural" || config.style === "create") return producingDay(config.style, config, level, weekday);
+  if (config.style === "challenge") return challengeBlocks(challengeDay(config.challengeStart ?? config.createdAt, ymd(date)), weekday, config.minutes);
   const { vocab, focus, extra } = split(config.minutes);
   const words = lvl(level) >= 3 ? "5 a 8" : "3 a 5";
   const ex = extraBlock(weekday, extra, level);
@@ -369,7 +380,7 @@ export function consistency(study: StudyState, now: Date): Consistency {
   const planned = days.filter((d) => !d.rest && d.date >= since);
   const rate = planned.length ? Math.round((planned.filter((d) => d.done).length / planned.length) * 100) : 0;
   const y = days[days.length - 2];
-  return { run, days, rate, missedYesterday: Boolean(study.config) && !y.done && !y.rest && !days[days.length - 1].done };
+  return { run, days, rate, missedYesterday: Boolean(study.config) && y.date >= since && !y.done && !y.rest && !days[days.length - 1].done };
 }
 
 /** Totals for the week starting on `monday`, from the diary and the plan checkmarks. */

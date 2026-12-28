@@ -5,12 +5,13 @@ import { useMemo, useState } from "react";
 import { RequireStart } from "@/components/learn/Onboarding";
 import { CEFR_LABEL } from "@/lib/curriculum";
 import { LANG_BY_CODE } from "@/lib/content";
-import { saveDiary, saveWeeklyReview, setPlanConfig, toggleStudyBlock, today, type LearnerState } from "@/lib/learn/store";
+import { saveDiary, saveWeeklyReview, setPlanConfig, setStudyDay, toggleStudyBlock, today, type LearnerState } from "@/lib/learn/store";
 import { useRecordings } from "@/lib/learn/recordings";
 import {
   MINUTE_OPTIONS, MODE, PHASES, PILLAR, PLAN_STYLE, WEEKDAYS, consistency, dayPlan, emptyStudy, minimumDay, mondayOf, totalMinutes, weekPlan, weekSummary, ymd,
   type Block, type DiaryEntry, type Minutes, type Mode, type PlanConfig, type PlanStyle, type StudyState,
 } from "@/lib/learn/studyplan";
+import { CHALLENGE_DAYS, CHALLENGE_MONTHS, challengeDay, monthOf, startForMonth, type Month } from "@/lib/learn/challenge";
 import { EVIDENCE, LOW_VALUE, METHOD, NATURAL, SOURCES, STRENGTH } from "./method";
 
 type Tab = "hoje" | "semana" | "diario" | "metodo";
@@ -55,7 +56,7 @@ function Plan({ s }: { s: LearnerState }) {
 
       <div className="mt-6">
         {tab === "hoje" && <Today s={s} study={study} config={study.config} />}
-        {tab === "semana" && <Week s={s} config={study.config} study={study} />}
+        {tab === "semana" && (study.config.style === "challenge" ? <ChallengeWeek s={s} config={study.config} study={study} /> : <Week s={s} config={study.config} study={study} />)}
         {tab === "diario" && <Diary s={s} study={study} />}
         {tab === "metodo" && <Method />}
       </div>
@@ -78,7 +79,10 @@ function Setup({ initial, onDone }: { initial: PlanConfig | null; onDone: () => 
 
   function save(e: React.FormEvent) {
     e.preventDefault();
-    setPlanConfig({ style, minutes, restDay, goal: goal.trim(), why: why.trim(), anchors: { chair: chair.trim(), busy: busy.trim(), free: free.trim() }, createdAt: initial?.createdAt ?? today() });
+    const plan: PlanConfig = { style, minutes, restDay, goal: goal.trim(), why: why.trim(), anchors: { chair: chair.trim(), busy: busy.trim(), free: free.trim() }, createdAt: initial?.createdAt ?? today() };
+    // Adjusting a running challenge keeps the day count; choosing it again starts at day 1.
+    if (style === "challenge") plan.challengeStart = (initial?.style === "challenge" && initial.challengeStart) || today();
+    setPlanConfig(plan);
     onDone();
   }
 
@@ -87,7 +91,7 @@ function Setup({ initial, onDone }: { initial: PlanConfig | null; onDone: () => 
       <fieldset className="card">
         <legend className="font-semibold">1. Que plano combina com você?</legend>
         <p className="mt-1 text-sm text-muted">Dá para trocar quando quiser, sem perder o diário nem a sequência.</p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {(Object.keys(PLAN_STYLE) as PlanStyle[]).map((k) => (
             <button type="button" key={k} onClick={() => setStyle(k)} aria-pressed={style === k} className={`tile flex flex-col text-left ${style === k ? "border-accent bg-soft" : ""}`}>
               <span className="block font-semibold">{PLAN_STYLE[k].icon} {PLAN_STYLE[k].label}</span>
@@ -105,6 +109,7 @@ function Setup({ initial, onDone }: { initial: PlanConfig | null; onDone: () => 
             <button type="button" key={m} onClick={() => setMinutes(m)} aria-pressed={minutes === m} className={`chip ${minutes === m ? "chip-on" : ""}`}>{m} min</button>
           ))}
         </div>
+        {style === "challenge" && <p className="mt-2 text-sm">O desafio foi pensado para 30 minutos: três partes de 10. Outro tempo mantém as três partes, só muda a duração.</p>}
         <p className="mt-2 text-xs text-muted">Na dúvida, escolha menos. Um plano pequeno que você cumpre vence um plano grande que você abandona.</p>
       </fieldset>
 
@@ -178,6 +183,7 @@ function Today({ s, study, config }: { s: LearnerState; study: StudyState; confi
         {c.missedYesterday && (
           <p className="mt-3 rounded-xl border border-amber-400/60 bg-amber-400/10 p-3 text-sm">Ontem ficou sem estudo, e tudo bem. A regra é nunca falhar dois dias seguidos: faça pelo menos o mínimo hoje.</p>
         )}
+        {config.style === "challenge" && <ChallengeProgress config={config} date={date} />}
         <BlockList blocks={blocks} done={done} date={date} />
         <p className="mt-3 text-sm text-muted">
           {left.length === 0 ? "Tudo feito hoje. Anote no diário como foi." : `Faltam ${left.length} ${left.length === 1 ? "bloco" : "blocos"} · ${totalMinutes(left)} min.`}
@@ -252,6 +258,97 @@ function BlockList({ blocks, done, date, compact = false }: { blocks: Block[]; d
         );
       })}
     </div>
+  );
+}
+
+/* ───────────── 90-day challenge ───────────── */
+
+function ChallengeProgress({ config, date }: { config: PlanConfig; date: string }) {
+  const day = challengeDay(config.challengeStart ?? config.createdAt, date);
+  const m = CHALLENGE_MONTHS[monthOf(day) - 1];
+  const over = day > CHALLENGE_DAYS;
+  return (
+    <div className="card mt-3 p-4">
+      <p className="font-semibold">{over ? "🏁 Você chegou ao fim dos 90 dias" : `${m.icon} Dia ${day} de ${CHALLENGE_DAYS} · ${m.title}`}</p>
+      <div className="bar mt-2" role="progressbar" aria-label="Progresso do desafio" aria-valuemin={0} aria-valuemax={CHALLENGE_DAYS} aria-valuenow={Math.min(day, CHALLENGE_DAYS)}>
+        <span style={{ width: `${(Math.min(day, CHALLENGE_DAYS) / CHALLENGE_DAYS) * 100}%` }} />
+      </div>
+      <p className="mt-2 text-sm text-muted">{over ? "A rotina do mês 3 continua valendo. Para recomeçar ou trocar de mês, abra a aba Semana." : m.goal}</p>
+    </div>
+  );
+}
+
+function ChallengeWeek({ s, config, study }: { s: LearnerState; config: PlanConfig; study: StudyState }) {
+  const [now] = useState(() => new Date());
+  const todayKey = ymd(now);
+  const day = challengeDay(config.challengeStart ?? config.createdAt, todayKey);
+  const current = monthOf(day);
+  const over = day > CHALLENGE_DAYS;
+  const [month, setMonth] = useState<Month>(current);
+  const m = CHALLENGE_MONTHS[month - 1];
+  const preview = month !== current;
+  // Another month shows how its week looks, as if it started this Monday.
+  const days = weekPlan(preview ? { ...config, challengeStart: startForMonth(month, ymd(mondayOf(now))) } : config, s.level, now);
+  const full = days.filter((d) => d.blocks.every((b) => study.done[d.date]?.includes(b.id))).length;
+
+  function goTo(target: Month) {
+    setPlanConfig({ ...config, challengeStart: startForMonth(target, todayKey) });
+    setMonth(target);
+  }
+
+  return (
+    <>
+      <p className="max-w-3xl text-sm text-muted">{PLAN_STYLE.challenge.week}</p>
+      <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Mês do desafio">
+        {CHALLENGE_MONTHS.map((x) => (
+          <button key={x.month} className={`chip ${x.month === month ? "chip-on" : ""}`} aria-pressed={x.month === month} onClick={() => setMonth(x.month)}>
+            {x.icon} Mês {x.month}{x.month === current && " · atual"}
+          </button>
+        ))}
+      </div>
+      <section className="card mt-4" aria-labelledby="mes">
+        <p className="text-xs text-muted">{m.days}</p>
+        <h2 id="mes" className="mt-1 font-semibold">Mês {m.month}: {m.title}</h2>
+        <p className="mt-1 text-sm">{m.focus}</p>
+        <p className="mt-2 text-sm text-muted">🎯 {m.goal}</p>
+        {preview && (
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <button className="btn-ghost text-sm" onClick={() => goTo(month)}>Ir para o mês {month} hoje</button>
+            <span className="text-sm text-muted">Os dias já marcados continuam guardados.</span>
+          </div>
+        )}
+        {over && !preview && <button className="btn-ghost mt-3 text-sm" onClick={() => goTo(1)}>Recomeçar o desafio hoje</button>}
+      </section>
+
+      <div className="mt-6 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-semibold">{preview ? "Como é a semana neste mês" : "✅ Checklist da semana"}</h2>
+        {!preview && <p className="text-sm text-muted" aria-live="polite">{full} de 7 dias concluídos</p>}
+      </div>
+      <ul className="mt-3 grid gap-3 md:grid-cols-2">
+        {days.map((d) => {
+          const done = preview ? [] : (study.done[d.date] ?? []);
+          const all = d.blocks.every((b) => done.includes(b.id));
+          const isToday = !preview && d.date === todayKey;
+          const name = WEEKDAYS[d.weekday];
+          return (
+            <li key={d.date} className={`card flex gap-3 p-4 ${all ? "border-good/60" : isToday ? "border-accent" : ""}`}>
+              {!preview && (
+                <button onClick={() => setStudyDay(d.date, d.blocks.map((b) => b.id), !all)} disabled={d.date > todayKey} aria-pressed={all} aria-label={all ? `Desmarcar ${name}` : `Marcar ${name} como concluído`}
+                  className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border text-sm disabled:opacity-40 ${all ? "border-good bg-good text-bg" : "border-line"}`}>{all ? "✓" : ""}</button>
+              )}
+              <div className="min-w-0 flex-1">
+                <h3 className="flex items-baseline justify-between gap-2 font-semibold"><span className="first-letter:uppercase">{name}{isToday && " · hoje"}</span><span className="shrink-0 text-xs font-normal text-muted">{totalMinutes(d.blocks)} min</span></h3>
+                <ul className="mt-1 space-y-1 text-sm">
+                  {d.blocks.map((b) => (
+                    <li key={b.id} className={done.includes(b.id) ? "text-muted line-through" : ""}>{PILLAR[b.pillar].icon} {b.title}</li>
+                  ))}
+                </ul>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
 
@@ -454,7 +551,7 @@ function Method() {
       </div>
       <section className="mt-6 rounded-2xl border border-line p-5 text-sm">
         <h2 className="font-semibold">Fontes e créditos</h2>
-        <p className="mt-1 text-muted">As ideias de organização (4 pilares, os três tempos do dia, diário de estudo) vêm das aulas abertas da Juliana de Camargo. O Fluently não tem relação com ela nem com o curso dela, o Método CAIZ; para ir mais fundo, vá direto à fonte. As ideias de aprendizagem natural vêm dos vídeos gratuitos do canal ABC Fluent, da professora Sendi, com quem o Fluently também não tem relação. Nenhuma aula foi copiada: o canal ensina inglês, e vale assistir junto.</p>
+        <p className="mt-1 text-muted">As ideias de organização (4 pilares, os três tempos do dia, diário de estudo) e o desafio de 90 dias vêm das aulas abertas da Juliana de Camargo. O Fluently não tem relação com ela nem com o curso dela, o Método CAIZ; para ir mais fundo, vá direto à fonte. As ideias de aprendizagem natural vêm dos vídeos gratuitos do canal ABC Fluent, da professora Sendi, com quem o Fluently também não tem relação. Nenhuma aula foi copiada: o canal ensina inglês, e vale assistir junto.</p>
         <ul className="mt-3 space-y-1">
           {SOURCES.map((x) => (
             <li key={x.url}><a href={x.url} target="_blank" rel="noopener noreferrer" className="text-accent">{x.label} ↗</a></li>
