@@ -57,8 +57,8 @@ body { -webkit-font-smoothing: antialiased; }
 .tutor { overflow: visible; color: var(--muted); }
 .tutor-body { transform-origin: 60px 140px; animation: tutor-breathe 3.6s ease-in-out infinite; }
 .tutor-head { transform-origin: 60px 90px; transform-box: view-box; }
-.tutor-talking .tutor-head { animation: tutor-bob 0.9s ease-in-out infinite; }
-.tutor-talking .tutor-mouth { transform-origin: 60px 73px; transform-box: view-box; animation: tutor-talk 0.28s ease-in-out infinite alternate; }
+.tutor-talking .tutor-head { animation: tutor-bob 4s ease-in-out infinite; }
+.tutor-talking .tutor-mouth { transform-origin: 60px 73px; transform-box: view-box; animation: tutor-talk 1.8s ease-in-out infinite; }
 .tutor-eyes { transform-origin: 60px 55px; transform-box: view-box; animation: tutor-blink 4.8s infinite; }
 .tutor-cheer .tutor-body { animation: tutor-hop 0.6s ease-out 2; }
 .tutor-listening .tutor-head { transform: rotate(-5deg); transition: transform 0.3s; }
@@ -68,15 +68,17 @@ body { -webkit-font-smoothing: antialiased; }
 .tutor-waves path { animation: tutor-fade 1s ease-in-out infinite; }
 .tutor-waves path:nth-child(2) { animation-delay: 0.25s; }
 @keyframes tutor-breathe { 0%, 100% { transform: translateY(0) scaleY(1); } 50% { transform: translateY(-1.5px) scaleY(1.01); } }
-@keyframes tutor-bob { 0%, 100% { transform: rotate(0deg); } 30% { transform: rotate(-2.5deg); } 70% { transform: rotate(2deg); } }
-@keyframes tutor-talk { from { transform: scaleY(0.35); } to { transform: scaleY(1.15); } }
+@keyframes tutor-bob { 0%, 100% { transform: rotate(0deg); } 30% { transform: rotate(-1.2deg); } 70% { transform: rotate(1.2deg); } }
+/* Uneven openings, about three per second, so it reads as speech without jumping. */
+@keyframes tutor-talk { 0%, 100% { transform: scaleY(0.35); } 10% { transform: scaleY(0.9); } 21% { transform: scaleY(0.45); } 34% { transform: scaleY(1.1); } 47% { transform: scaleY(0.4); } 57% { transform: scaleY(0.75); } 68% { transform: scaleY(0.35); } 83% { transform: scaleY(1); } }
 @keyframes tutor-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
 @keyframes tutor-hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-8px); } }
 @keyframes tutor-fade { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
   .parallax { will-change: auto; transform: none !important; }
-  * { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  /* One run only: a looping 0.01ms animation shows a random phase on every frame, which looks like shaking. */
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
 }
 
 @layer components {

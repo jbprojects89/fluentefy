@@ -8,24 +8,21 @@ export type Mood = "idle" | "happy" | "concerned" | "thinking" | "listening" | "
  * A simple flat, animated character. No image files: everything is SVG so it
  * scales, works offline and themes well. Animations live in globals.css:
  * breathing (idle), blinking, a talking mouth, head bob, thinking dots and
- * listening waves. `mouth` (0..1) lets the caller open the mouth with the words.
+ * listening waves.
  */
 export function Character({
   look,
   mood = "idle",
   talking = false,
-  mouth,
   size = 120,
   label,
 }: {
   look: Look;
   mood?: Mood;
   talking?: boolean;
-  mouth?: number;
   size?: number;
   label?: string;
 }) {
-  const open = talking ? 2 + 5 * (mouth ?? 0.6) : 0;
   const brow = mood === "concerned" ? { l: "M40 44 L52 47", r: "M80 44 L68 47" } : mood === "happy" || mood === "cheer" ? { l: "M40 43 Q46 39 52 42", r: "M68 42 Q74 39 80 43" } : { l: "M40 45 L52 44", r: "M68 44 L80 45" };
   const eyeY = mood === "thinking" ? 52 : 55;
   const eyeX = mood === "thinking" ? 2 : 0;
@@ -98,7 +95,7 @@ export function Character({
           {look.beard && <path d="M34 66c4 18 14 24 26 24s22-6 26-24c-6 8-14 10-26 10s-20-2-26-10z" fill={look.hair} opacity="0.85" />}
           {/* mouth */}
           {talking ? (
-            <ellipse className="tutor-mouth" cx="60" cy="73" rx="7" ry={open} fill="#7f1d1d" />
+            <ellipse className="tutor-mouth" cx="60" cy="73" rx="7" ry="5" fill="#7f1d1d" />
           ) : mood === "concerned" ? (
             <path d="M52 76 Q60 71 68 76" stroke="#7f1d1d" strokeWidth="2.6" fill="none" strokeLinecap="round" />
           ) : mood === "thinking" ? (

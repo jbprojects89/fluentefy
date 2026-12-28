@@ -6,7 +6,6 @@ let defaultLang = "en-US";
 
 /* ── who is talking right now (drives the animated characters' mouths) ── */
 let speaker: string | null = null;
-let pulse = 0;
 const talkListeners = new Set<() => void>();
 function setSpeaker(next: string | null) {
   speaker = next;
@@ -20,11 +19,6 @@ function subscribeTalk(l: () => void) {
 /** True while `owner` is speaking (or anyone, when owner is omitted). */
 export function useSpeaking(owner?: string): boolean {
   return useSyncExternalStore(subscribeTalk, () => (owner ? speaker === owner : speaker !== null), () => false);
-}
-
-/** Increments on every word boundary while speaking, to bounce the mouth with the words. */
-export function useSpeechPulse(): number {
-  return useSyncExternalStore(subscribeTalk, () => pulse, () => 0);
 }
 
 /** The app shell keeps this in sync with the language being studied. */
@@ -79,8 +73,6 @@ export function speak(text: string, opts: SpeakOpts = {}) {
     const owner = opts.owner ?? "narrator";
     u.onstart = () => setSpeaker(owner);
     u.onboundary = (e) => {
-      pulse++;
-      talkListeners.forEach((l) => l());
       opts.onBoundary?.(e.charIndex);
     };
     const end = () => {

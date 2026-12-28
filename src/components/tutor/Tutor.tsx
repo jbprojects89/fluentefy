@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { Character, type Mood } from "./Character";
-import { speak, stopSpeaking, useSpeaking, useSpeechPulse, type SpeakOpts } from "@/lib/learn/speech";
+import { speak, stopSpeaking, useSpeaking, type SpeakOpts } from "@/lib/learn/speech";
 import type { Tutor } from "@/lib/tutors";
 
 /** Says a line with the tutor's own voice (accent, pitch, gender) and animates their mouth. */
@@ -15,8 +15,7 @@ export function tutorSay(t: Tutor, text: string, opts: SpeakOpts = {}) {
 /** The tutor's animated character, talking whenever their voice is playing. */
 export function TutorAvatar({ tutor, mood = "idle", size = 96 }: { tutor: Tutor; mood?: Mood; size?: number }) {
   const talking = useSpeaking(tutor.id);
-  const pulse = useSpeechPulse();
-  return <Character look={tutor.look} mood={talking ? (mood === "concerned" ? "concerned" : "idle") : mood} talking={talking} mouth={talking ? 0.4 + ((pulse * 37) % 60) / 100 : 0} size={size} label={`${tutor.name}, ${tutor.city}`} />;
+  return <Character look={tutor.look} mood={talking ? (mood === "concerned" ? "concerned" : "idle") : mood} talking={talking} size={size} label={`${tutor.name}, ${tutor.city}`} />;
 }
 
 /**
